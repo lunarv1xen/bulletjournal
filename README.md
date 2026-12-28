@@ -1,5 +1,8 @@
 # Bullet Journal
 
+[![Telegram: @lunarv1xen](https://img.shields.io/badge/Telegram-%40lunarv1xen-2588c9?logo=telegram&logoColor=white)](https://t.me/lunarv1xen)
+[![Всего скачиваний всех выпусков](https://img.shields.io/github/downloads/lunarv1xen/bulletjournal/total?label=Скачиваний&color=8054c4)](https://github.com/lunarv1xen/bulletjournal/releases)
+
 Планировщик на русском языке для **Windows 11 x64**. Соберите задачи на день, включите таймер Pomodoro, а вечером отметьте настроение и запишите, что запомнилось. За выполненные дела вы получаете монеты, на которые можно купить подарок виртуальному питомцу.
 
 **[Скачать Bullet Journal 1.2.0 для Windows](https://github.com/lunarv1xen/bulletjournal/releases/download/v1.2.0/Bullet-Journal-1.2.0-Windows-x64.zip)** · [Как запустить](#запуск) · [Все выпуски](https://github.com/lunarv1xen/bulletjournal/releases)
