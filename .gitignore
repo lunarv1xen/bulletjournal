@@ -1,0 +1,10 @@
+/target/
+*.exe
+*.dll
+*.zip
+/.opencode/
+/.tracker-tools/
+/journal.json
+/WebView/
+.env
+.env.*

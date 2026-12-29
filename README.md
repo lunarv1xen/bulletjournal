@@ -13,7 +13,7 @@
 
 ## Запуск
 
-1. Скачайте `Bullet-Journal-1.2.0-Windows-x64.zip` из раздела **Releases**. В меню **Code → Download ZIP** находится документация со скриншотами.
+1. Скачайте `Bullet-Journal-1.2.0-Windows-x64.zip` из раздела **Releases**. В меню **Code → Download ZIP** находятся исходники и документация со скриншотами.
 2. Распакуйте архив целиком в удобную папку.
 3. Запустите `Bullet Journal.exe`. Оставьте `WebView2Loader.dll` рядом с программой.
 
@@ -95,10 +95,23 @@
 
 ## Состав выпуска
 
-Архив содержит `Bullet Journal.exe`, `WebView2Loader.dll` и [лицензии сторонних компонентов](THIRD-PARTY-NOTICES.txt). В этом репозитории опубликованы готовая сборка и документация.
+Архив содержит `Bullet Journal.exe`, `WebView2Loader.dll` и [лицензии сторонних компонентов](THIRD-PARTY-NOTICES.txt). В этом репозитории опубликованы исходники, готовая сборка и документация.
 
 SHA-256 архива версии 1.2.0:
 
 ```text
 301f269645bd7c9ce0c434fefd84297eb023931b7610e7ae67aa901e383a0624
 ```
+
+## Сборка из исходников
+
+Для разработки под Windows x64 подойдёт стабильный Rust с набором инструментов MSVC и Visual Studio Build Tools с компонентами C++ и Windows SDK. Из папки проекта:
+
+```powershell
+cargo test --locked --release
+cargo build --locked --release
+```
+
+Файл результата — `target\release\bullet-journal.exe`. В поставляемой сборке для GNU x64 использованы Rust 1.101.0 и LLVM-MinGW с линковщиком LLD. Для запуска этой сборки рядом с программой нужна 64-битная `WebView2Loader.dll` из Microsoft.Web.WebView2 1.0.3800.47.
+
+Исходники логики и сохранения находятся в `src` и `rules.rs`. Rust встраивает интерфейс из `Превью.html`, `preview`, `art` и `assets` в исполняемый файл. Проверка логики интерфейса: `node --test preview/rules.test.js preview/pomodoro.test.js preview/shop.test.js`. Лицензии сторонних компонентов — `THIRD-PARTY-NOTICES.txt`.
