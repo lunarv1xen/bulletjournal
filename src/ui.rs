@@ -23,6 +23,7 @@ pub fn serve(path: &str) -> Response<Cow<'static, [u8]>> {
         "/preview/rules.js" => ("text/javascript", include_bytes!("../preview/rules.js")),
         "/preview/journal.js" => ("text/javascript", include_bytes!("../preview/journal.js")),
         "/preview/timer.js" => ("text/javascript", include_bytes!("../preview/timer.js")),
+        "/preview/reminders.js" => ("text/javascript", include_bytes!("../preview/reminders.js")),
         "/preview/pomodoro.js" => ("text/javascript", include_bytes!("../preview/pomodoro.js")),
         "/preview/style.css" => ("text/css", include_bytes!("../preview/style.css")),
         "/preview/feelings.css" => ("text/css", include_bytes!("../preview/feelings.css")),

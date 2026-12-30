@@ -7,6 +7,7 @@ mod journal;
 #[path = "../rules.rs"]
 mod rules;
 mod timer;
+mod tray;
 mod ui;
 use journal::Journal;
 use rules::Period;
@@ -21,7 +22,7 @@ use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    platform::windows::{IconExtWindows, WindowBuilderExtWindows},
+    platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows},
     window::{Icon, WindowBuilder},
 };
 use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
@@ -29,6 +30,23 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "camelCase")]
 enum Command {
+    #[serde(skip)]
+    Show,
+    #[serde(skip)]
+    Quit,
+    #[serde(skip)]
+    RestoreTray,
+    Background {
+        enabled: bool,
+        changed: bool,
+        mood: bool,
+    },
+    Remind {
+        #[serde(default)]
+        silent: bool,
+        messages: Vec<String>,
+        locked_date: Option<String>,
+    },
     Diary {
         entries: diary::Entries,
     },
@@ -68,7 +86,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .truncate(false)
         .write(true)
         .open(dir.join("app.lock"))?;
-    lock.try_lock().map_err(|_| text("running"))?;
+    let background = env::args_os().any(|arg| arg == "--background");
+    if lock.try_lock().is_err() {
+        if background || tray::reopen() {
+            return Ok(());
+        }
+        return Err(text("running").into());
+    }
     let path = dir.join("journal.json");
     let mut journal = Journal::load(&path).map_err(|e| {
         format!(
@@ -80,6 +104,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let proxy = events.create_proxy();
     let icon = Icon::from_resource(1, None).ok();
     let mut builder = WindowBuilder::new()
+        .with_visible(!background)
         .with_title("Bullet Journal")
         .with_window_icon(icon.clone())
         .with_taskbar_icon(icon)
@@ -97,6 +122,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             ));
     }
     let window = builder.build(&events)?;
+    let hwnd = window.hwnd() as _;
+    let installed = tray::install(hwnd, proxy.clone());
+    let mut in_tray = false;
+    let mut reminders = false;
+    let mut mood_reminder = false;
     let mut context = WebContext::new(Some(dir.join("WebView")));
     let mut pin = (!journal.diary.locked).then(String::new);
     let entries = pin
@@ -141,6 +171,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(&window)?;
     let clock = Instant::now();
     let mut wake = clock;
+    let mut check = clock;
     events.run(move |event, _, flow| {
         let _keep_alive = (&lock, &window, &context);
         let time = clock.elapsed().as_millis() as u64;
@@ -148,10 +179,87 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut timer_changed = false;
         let mut date = None;
         match event {
+            Event::UserEvent(Command::Show) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
+            }
+            Event::UserEvent(Command::Background {
+                enabled,
+                changed,
+                mood,
+            }) => {
+                reminders = enabled;
+                mood_reminder = mood;
+                if changed {
+                    if !mood {
+                        journal.diary.clear_status();
+                        save = true;
+                    } else if let Some(code) = pin.as_deref()
+                        && journal.diary.locked
+                    {
+                        match journal
+                            .diary
+                            .open(code)
+                            .and_then(|entries| journal.diary.update_status(&entries))
+                        {
+                            Ok(()) => save = true,
+                            Err(_) => ui::alert(text("protect")),
+                        }
+                    }
+                }
+                if enabled && !in_tray {
+                    in_tray = installed && tray::add(hwnd);
+                    if !in_tray {
+                        window.set_visible(true);
+                        ui::alert(text("trayError"));
+                    }
+                } else if !enabled && in_tray {
+                    tray::remove(hwnd);
+                    in_tray = false;
+                }
+                if changed && !tray::startup(enabled) {
+                    ui::alert(text("startupError"));
+                }
+                if background && !changed && !enabled {
+                    *flow = ControlFlow::Exit;
+                    return;
+                }
+            }
+            Event::UserEvent(Command::RestoreTray) if reminders => {
+                in_tray = tray::add(hwnd);
+                if !in_tray {
+                    window.set_visible(true);
+                }
+            }
+            Event::UserEvent(Command::Remind {
+                silent,
+                mut messages,
+                locked_date,
+            }) if reminders => {
+                if let Some(day) = locked_date
+                    && let Some(key) = journal.diary.reminder(&day)
+                {
+                    messages.push(text(key).into());
+                }
+                if !messages.is_empty() {
+                    tray::notify(hwnd, &messages.join("\n"), silent);
+                }
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => {
+            } if in_tray => {
+                if journal.diary.locked && pin.take().is_some() {
+                    let _ = web.evaluate_script("receiveDiary(null)");
+                }
+                window.set_visible(false);
+            }
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            }
+            | Event::UserEvent(Command::Quit) => {
                 if journal.timer.running() {
                     journal.timer.toggle(time);
                     let state = json!({"timer":journal.timer,"running":false});
@@ -161,6 +269,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     ui::alert(&format!("{}\n{e}", text("save")));
                     *flow = ControlFlow::Wait;
                     return;
+                }
+                if in_tray {
+                    tray::remove(hwnd);
                 }
                 *flow = ControlFlow::Exit;
                 return;
@@ -177,7 +288,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(Command::Today { today }) => date = Some(today),
             Event::UserEvent(Command::Diary { entries }) => {
                 if let Some(code) = pin.as_deref() {
-                    match diary::Diary::seal(&entries, code) {
+                    match diary::Diary::seal(&entries, code, mood_reminder) {
                         Ok(data) => {
                             journal.diary = data;
                             save = true;
@@ -200,10 +311,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         let _ =
                             web.evaluate_script(&format!("diaryError({})", json!(text("digits"))));
                     } else {
-                        let result = diary::Diary::seal(&entries, code).and_then(|sealed| {
-                            let old = std::mem::replace(&mut journal.diary, sealed);
-                            journal.save(&path).inspect_err(|_| journal.diary = old)
-                        });
+                        let result =
+                            diary::Diary::seal(&entries, code, mood_reminder).and_then(|sealed| {
+                                let old = std::mem::replace(&mut journal.diary, sealed);
+                                journal.save(&path).inspect_err(|_| journal.diary = old)
+                            });
                         if result.is_ok() {
                             pin = None;
                             let _ = web.evaluate_script("receiveDiary(null)");
@@ -259,10 +371,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let state = json!({"timer":journal.timer,"running":journal.timer.running()});
             let _ = web.evaluate_script(&format!("receiveTimer({state})"));
         }
-        *flow = if journal.timer.running() {
-            ControlFlow::WaitUntil(wake)
-        } else {
-            ControlFlow::Wait
+        if reminders && Instant::now() >= check {
+            check = Instant::now() + Duration::from_secs(10);
+            let _ = web.evaluate_script("window.checkReminders?.()");
+        }
+        *flow = match (journal.timer.running(), reminders) {
+            (true, true) => ControlFlow::WaitUntil(wake.min(check)),
+            (true, false) => ControlFlow::WaitUntil(wake),
+            (false, true) => ControlFlow::WaitUntil(check),
+            _ => ControlFlow::Wait,
         };
     })
 }

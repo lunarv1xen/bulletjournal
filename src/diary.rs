@@ -11,6 +11,8 @@ use windows_sys::Win32::{
 pub struct Diary {
     pub locked: bool,
     bytes: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    status: Vec<u8>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -62,14 +64,50 @@ impl Diary {
         Ok(entries)
     }
 
-    pub fn seal(entries: &Entries, pin: &str) -> io::Result<Self> {
+    pub fn clear_status(&mut self) {
+        self.status.clear();
+    }
+
+    pub fn update_status(&mut self, entries: &Entries) -> io::Result<()> {
+        let latest = entries.days.iter().max_by_key(|(date, _)| {
+            let mut parts = date
+                .split('-')
+                .map(|s| s.parse::<u16>().unwrap_or_default());
+            (parts.next(), parts.next(), parts.next())
+        });
+        let flags = latest.map(|(date, e)| {
+            let written = !e.note.trim().is_empty()
+                || e.thanks.as_ref().is_some_and(|s| !s.trim().is_empty());
+            (date, !e.emotions.is_empty(), written)
+        });
+        self.status = protect(&serde_json::to_vec(&flags)?, "")?;
+        Ok(())
+    }
+
+    pub fn reminder(&self, date: &str) -> Option<&'static str> {
+        let flags: Option<(String, bool, bool)> =
+            serde_json::from_slice(&unprotect(&self.status, "").ok()?).ok()?;
+        match flags.filter(|(day, _, _)| day == date) {
+            Some((_, true, true)) => None,
+            Some((_, true, false)) => Some("writeNote"),
+            Some((_, false, true)) => Some("markMood"),
+            _ => Some("mood"),
+        }
+    }
+
+    pub fn seal(entries: &Entries, pin: &str, mood: bool) -> io::Result<Self> {
         if !entries.valid() {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        Ok(Self {
+        let mut diary = Self {
             locked: !pin.is_empty(),
             bytes: protect(&serde_json::to_vec(entries)?, pin)?,
-        })
+            status: Vec::new(),
+        };
+        if mood && diary.locked {
+            diary.update_status(entries)?;
+        }
+        Ok(diary)
     }
 }
 
@@ -145,12 +183,16 @@ mod tests {
     fn saved_diary_hides_notes_and_validates_ratings() {
         let mut entries:Entries=serde_json::from_str(r#"{"reasons":["Рисование"],"days":{"2026-11-28":{"emotions":[0,3],"note":"Секрет","causes":["Хобби"],"energy":9,"hours":7.5,"quality":4}}}"#).unwrap();
         for pin in ["", "0123"] {
-            let saved = serde_json::to_string(&Diary::seal(&entries, pin).unwrap()).unwrap();
+            let saved = serde_json::to_string(&Diary::seal(&entries, pin, true).unwrap()).unwrap();
             assert!(!saved.contains("Секрет"));
             let diary: Diary = serde_json::from_str(&saved).unwrap();
+            assert_eq!(diary.reminder("2026-11-28"), None);
+            if diary.locked {
+                assert_eq!(diary.reminder("2026-11-29"), Some("mood"));
+            }
             assert_eq!(diary.open(pin).unwrap().days["2026-11-28"].note, "Секрет");
         }
         entries.days.values_mut().next().unwrap().quality = Some(6);
-        assert!(Diary::seal(&entries, "").is_err());
+        assert!(Diary::seal(&entries, "", false).is_err());
     }
 }

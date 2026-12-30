@@ -159,6 +159,7 @@ if(desktop){
 updateTimer()
 $('#settings').onclick = ()=>{
   modal(L.nav9,`<div class="stack"><button id="colors" class="option">${L.nav14} ${icon('palette')}</button>
+    <button id="open-reminders" class="option">${L.reminders} ${icon('right')}</button>
     <form>
       <fieldset><legend><strong>${L.timer21}</strong></legend>
         <div class="friends">${pets.map(p=>`<label>
@@ -174,6 +175,7 @@ $('#settings').onclick = ()=>{
       <button class="primary">${L.journal35}</button>
     </form><p>${desktop?L.timer26:L.timer27}</p></div>`)
   $('#colors').onclick = themesModal
+  $('#open-reminders').onclick = window.reminderSettings
   onSave(()=>{
     active = pets.find(p=>p.id===$('input[name=pet]:checked').value)
     save()

@@ -25,7 +25,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     resources.insert_version_info(&VersionInfo::options().create(
         "Bullet Journal",
         "Bullet Journal.exe",
-        Version::new(1, 2, 0, 0),
+        Version::new(
+            env!("CARGO_PKG_VERSION_MAJOR").parse()?,
+            env!("CARGO_PKG_VERSION_MINOR").parse()?,
+            env!("CARGO_PKG_VERSION_PATCH").parse()?,
+            0,
+        ),
     )?)?;
     resources.write_coff(File::create(&dest)?, CoffMachine::cargo_target()?)?;
     println!("cargo:rustc-link-arg={}", dest.display());
