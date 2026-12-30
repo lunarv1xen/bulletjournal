@@ -94,7 +94,6 @@ fn dpapi(bytes: &[u8], pin: &str, encrypt: bool) -> io::Result<Vec<u8>> {
     };
     let entropy = if pin.is_empty() { ptr::null() } else { &extra };
     let mut output = CRYPT_INTEGER_BLOB::default();
-    // DPAPI reads both buffers synchronously; its output must be released with LocalFree.
     unsafe {
         let ok = if encrypt {
             CryptProtectData(

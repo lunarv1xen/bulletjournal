@@ -6,6 +6,14 @@ use win_resource_builder::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-env-changed=JOURNAL_LANG");
+    let locale = env::var("JOURNAL_LANG").unwrap_or_else(|_| "ru-ru".into());
+    assert!(
+        locale
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    );
+    println!("cargo:rustc-env=JOURNAL_LANG={locale}");
     println!("cargo:rerun-if-changed=assets/journal.ico");
     let dest = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("journal.o");
     let mut resources = ResourceFile::new();

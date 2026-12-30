@@ -1,5 +1,5 @@
 const pomodoro = Object.assign(new Pomodoro(), desktop?.timer)
-const phaseNames = {focus:'Фокус',short:'Перерыв',long:'Долгий перерыв'}
+const phaseNames = {focus:L.timer1,short:L.timer2,long:L.timer3}
 let interval
 let track = desktop?.data.track ?? 'none'
 const audio = new Audio()
@@ -8,7 +8,6 @@ audio.volume = 0.45
 let filename = ''
 let synth
 
-// A quiet, looping chord progression for the offline preview.
 function playPads(){
   const ctx = new AudioContext()
   synth = ctx
@@ -40,13 +39,13 @@ function syncAudio(){
   if(!pomodoro.running) return
   if(track==='pads' && !synth) playPads()
   if(track==='file') audio.play().catch(err=>{
-    if(err.name!=='AbortError') notify('Не удалось воспроизвести файл. Попробуйте MP3.')
+    if(err.name!=='AbortError') notify(L.timer4)
   })
 }
 function showTrack() {
-  $('#music span').textContent = {none:'Выбрать музыку',pads:'Тихий закат',file:filename}[track]
+  $('#music span').textContent = {none:L.nav18,pads:L.timer5,file:filename}[track]
   $('#music').title = $('#music span').textContent
-  $('#music').setAttribute('aria-label',`Музыка для таймера: ${$('#music').title}`)
+  $('#music').setAttribute('aria-label',`${L.timer6} ${$('#music').title}`)
 }
 function setFile(file) {
   if(filename) URL.revokeObjectURL(audio.src)
@@ -61,13 +60,13 @@ function chooseTrack(value) {
   syncAudio()
 }
 $('#music').onclick = ()=>{
-  modal('Музыка для таймера',`<div class="stack">
-    <button class="option" data-track="none">Без музыки</button>
-    <button class="option" data-track="pads">Тихий закат <small>Эмбиент</small></button>
+  modal(L.nav17,`<div class="stack">
+    <button class="option" data-track="none">${L.timer7}</button>
+    <button class="option" data-track="pads">${L.timer5} <small>${L.timer8}</small></button>
     ${filename ? `<button class="option" data-track="file">${escapeText(filename)}</button>`:''}
-    <button id="load" class="file">${icon('plus')}Выбрать файл с компьютера</button>
+    <button id="load" class="file">${icon('plus')}${L.timer9}</button>
     <input type="file" id="audio" hidden accept="audio/*">
-    <p>Музыка играет только во время отсчёта. Выбранный файл остаётся на компьютере.</p>
+    <p>${L.timer10}</p>
     </div>`)
   for(const b of document.querySelectorAll('[data-track]')){
     b.setAttribute('aria-pressed',String(track===b.dataset.track))
@@ -78,13 +77,13 @@ $('#music').onclick = ()=>{
     const file = e.target.files[0]
     if(!file) return
     if(!file.type.startsWith('audio/') || !audio.canPlayType(file.type)){
-      $('#error').textContent = 'Формат не поддерживается. Попробуйте MP3.'
+      $('#error').textContent = L.timer11
       return
     }
     if(desktop) {
       try { await media('audio',file) }
       catch {
-        $('#error').textContent = 'Не удалось сохранить музыку. Проверьте свободное место.'
+        $('#error').textContent = L.timer12
         return
       }
     }
@@ -96,7 +95,7 @@ function drawClock(){
   const seconds = Math.ceil(pomodoro.remaining/1000)
   const time = [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
   $('#clock').textContent = time
-  document.title = pomodoro.running ? `${time} · ${phaseNames[pomodoro.phase]} · Bullet Journal` : desktop?'Bullet Journal':'Bullet Journal • Превью'
+  document.title = pomodoro.running ? `${time} · ${phaseNames[pomodoro.phase]} · Bullet Journal` : desktop?'Bullet Journal':L.nav1
 }
 function tick(){
   if(desktop){
@@ -108,25 +107,25 @@ function tick(){
   pomodoro.tick(Date.now())
   if(before===pomodoro.phase && pomodoro.running) return drawClock()
   updateTimer()
-  notify(pomodoro.running ? `${phaseNames[pomodoro.phase]} · ${Math.ceil(pomodoro.remaining/60000)} мин` : 'Перерыв окончен')
+  notify(pomodoro.running ? `${phaseNames[pomodoro.phase]} · ${Math.ceil(pomodoro.remaining/60000)} ${L.timer13}` : L.timer14)
 }
 function receiveTimer({timer,running}){
   const previous = pomodoro.phase
   Object.assign(pomodoro,timer,{deadline:running?performance.now()+timer.remaining:null})
   updateTimer()
-  if(previous!==timer.phase) notify(running ? phaseNames[timer.phase] : 'Перерыв окончен')
+  if(previous!==timer.phase) notify(running ? phaseNames[timer.phase] : L.timer14)
 }
 function updateTimer(){
   clearInterval(interval)
   const {running,paused,phase,completed} = pomodoro
   const focus = phase==='focus'
-  const title = focus ? `Фокус ${completed+1} из 4` : phaseNames[phase]
+  const title = focus ? L.timerRound.replace('{round}',completed+1) : phaseNames[phase]
   const dots = [0,1,2,3].map(i=>`<i class="${i<completed?'filled':i===completed && focus?'current':''}"></i>`).join('')
   $('#phase').innerHTML = `${icon(focus?'watch':'cup')}${title}
-    ${paused?'<span>Пауза</span>':`<span aria-hidden="true">${dots}</span>`}`
-  $('#start').innerHTML = running ? `${icon('pause')}Пауза` : `${icon('play')}${paused?'Продолжить':'Начать'}`
+    ${paused?`<span>${L.timer16}</span>`:`<span aria-hidden="true">${dots}</span>`}`
+  $('#start').innerHTML = running ? `${icon('pause')}${L.timer16}` : `${icon('play')}${paused?L.timer17:L.nav16}`
   $('#finish').hidden = !paused
-  if(paused) $('#finish').innerHTML = focus ? `${icon('stop')}Остановить` : `${icon('skip')}Пропустить перерыв`
+  if(paused) $('#finish').innerHTML = focus ? `${icon('stop')}${L.timer18}` : `${icon('skip')}${L.timer19}`
   drawClock()
   if(running) interval = setInterval(tick,250)
   syncAudio()
@@ -155,25 +154,25 @@ if(desktop){
       showTrack()
       syncAudio()
     }
-  }).catch(()=>notify('Не удалось загрузить сохранённую музыку'))
+  }).catch(()=>notify(L.timer20))
 }
 updateTimer()
 $('#settings').onclick = ()=>{
-  modal('Настройки',`<div class="stack"><button id="colors" class="option">Оформление ${icon('palette')}</button>
+  modal(L.nav9,`<div class="stack"><button id="colors" class="option">${L.nav14} ${icon('palette')}</button>
     <form>
-      <fieldset><legend><strong>Мой питомец</strong></legend>
+      <fieldset><legend><strong>${L.timer21}</strong></legend>
         <div class="friends">${pets.map(p=>`<label>
           <input type="radio" name="pet" value="${p.id}" ${active===p?'checked':''}>
           ${portrait(p,'happy')}${p.name}<small>${p.kind}</small>
         </label>`).join('')}</div>
       </fieldset>
-      <p>Питомца можно сменить в любой момент. У каждого останутся свои подарки и уровень дружбы.</p>
+      <p>${L.timer22}</p>
       <strong>Pomodoro</strong>
-      <p>После 25 минут фокуса автоматически начинается перерыв на 5 минут. После каждого четвёртого полного фокуса — долгий перерыв.</p>
-      <label class="row">Долгий перерыв, мин<input class="duration" type="number" min="6" max="99" required value="${pomodoro.longMinutes}"></label>
-      <p>Новая длительность действует со следующего долгого перерыва.</p>
-      <button class="primary">Сохранить</button>
-    </form><p>${desktop?'Данные сохраняются автоматически на этом компьютере.':'Демонстрационный режим. После обновления страницы вернутся исходные примеры.'}</p></div>`)
+      <p>${L.timer23}</p>
+      <label class="row">${L.timer24}<input class="duration" type="number" min="6" max="99" required value="${pomodoro.longMinutes}"></label>
+      <p>${L.timer25}</p>
+      <button class="primary">${L.journal35}</button>
+    </form><p>${desktop?L.timer26:L.timer27}</p></div>`)
   $('#colors').onclick = themesModal
   onSave(()=>{
     active = pets.find(p=>p.id===$('input[name=pet]:checked').value)

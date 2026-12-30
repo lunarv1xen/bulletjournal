@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 
 mod diary;
+mod lang;
+use lang::text;
 mod journal;
 #[path = "../rules.rs"]
 mod rules;
@@ -53,26 +55,25 @@ enum Command {
 
 fn main() {
     if let Err(e) = run() {
-        ui::alert(&format!("Не удалось открыть журнал.\n{e}"));
+        ui::alert(&format!("{}\n{e}", text("open")));
     }
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let dir = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("Недоступна папка профиля Windows")?)
-        .join("Bullet Journal");
+    let dir =
+        PathBuf::from(env::var_os("LOCALAPPDATA").ok_or(text("profile"))?).join("Bullet Journal");
     fs::create_dir_all(&dir)?;
     let lock = fs::File::options()
         .create(true)
         .truncate(false)
         .write(true)
         .open(dir.join("app.lock"))?;
-    lock.try_lock()
-        .map_err(|_| "Журнал уже открыт. Переключитесь на его окно через Alt+Tab.")?;
+    lock.try_lock().map_err(|_| text("running"))?;
     let path = dir.join("journal.json");
     let mut journal = Journal::load(&path).map_err(|e| {
         format!(
-            "Не удалось прочитать {}. Данные не перезаписаны.\n{e}",
-            path.display()
+            "{}\n{e}",
+            text("read").replace("{path}", &path.display().to_string())
         )
     })?;
     let events = EventLoopBuilder::<Command>::with_user_event().build();
@@ -102,7 +103,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .as_deref()
         .map(|p| journal.diary.open(p))
         .transpose()
-        .map_err(|_| "Не удалось расшифровать дневник в этом профиле Windows. Файл не изменён.")?;
+        .map_err(|_| text("decrypt"))?;
     let init = json!({
         "entries":entries,
         "data":journal.data,
@@ -157,9 +158,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = web.evaluate_script(&format!("receiveTimer({state})"));
                 }
                 if let Err(e) = journal.save(&path) {
-                    ui::alert(&format!(
-                        "Журнал не сохранён. Проверьте доступ к папке и место на диске.\n{e}"
-                    ));
+                    ui::alert(&format!("{}\n{e}", text("save")));
                     *flow = ControlFlow::Wait;
                     return;
                 }
@@ -168,7 +167,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             Event::UserEvent(Command::Save { data, today }) => {
                 if !journal.accepts(&data) {
-                    ui::alert("Не удалось сохранить изменения. Проверьте данные.");
+                    ui::alert(text("invalid"));
                     return;
                 }
                 journal.data = *data;
@@ -176,40 +175,52 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 save = true;
             }
             Event::UserEvent(Command::Today { today }) => date = Some(today),
-            Event::UserEvent(Command::Diary{entries})=>{
-                if let Some(code)=pin.as_deref(){
-                    match diary::Diary::seal(&entries,code){
-                        Ok(data)=>{journal.diary=data;save=true;}
-                        Err(_)=>ui::alert("Не удалось защитить изменения дневника. Проверьте данные и повторите ввод."),
+            Event::UserEvent(Command::Diary { entries }) => {
+                if let Some(code) = pin.as_deref() {
+                    match diary::Diary::seal(&entries, code) {
+                        Ok(data) => {
+                            journal.diary = data;
+                            save = true;
+                        }
+                        Err(_) => ui::alert(text("protect")),
                     }
                 }
             }
-            Event::UserEvent(Command::Lock{pin:new_pin,entries})=>{
-                if let Some(current)=pin.as_deref(){
-                    let code=if current.is_empty(){new_pin.as_deref().unwrap_or_default()}else{current};
-                    if code.len()!=4 || !code.bytes().all(|b|b.is_ascii_digit()){
-                        let _=web.evaluate_script("diaryError('Нужны четыре цифры')");
-                    }else{
-                        let result=diary::Diary::seal(&entries,code).and_then(|sealed|{
-                            let old=std::mem::replace(&mut journal.diary,sealed);
-                            journal.save(&path).inspect_err(|_|journal.diary=old)
+            Event::UserEvent(Command::Lock {
+                pin: new_pin,
+                entries,
+            }) => {
+                if let Some(current) = pin.as_deref() {
+                    let code = if current.is_empty() {
+                        new_pin.as_deref().unwrap_or_default()
+                    } else {
+                        current
+                    };
+                    if code.len() != 4 || !code.bytes().all(|b| b.is_ascii_digit()) {
+                        let _ =
+                            web.evaluate_script(&format!("diaryError({})", json!(text("digits"))));
+                    } else {
+                        let result = diary::Diary::seal(&entries, code).and_then(|sealed| {
+                            let old = std::mem::replace(&mut journal.diary, sealed);
+                            journal.save(&path).inspect_err(|_| journal.diary = old)
                         });
-                        if result.is_ok(){
-                            pin=None;
-                            let _=web.evaluate_script("receiveDiary(null)");
-                        }else{
-                            let _=web.evaluate_script("diaryError('Не удалось сохранить дневник. Блокировка отменена.')");
+                        if result.is_ok() {
+                            pin = None;
+                            let _ = web.evaluate_script("receiveDiary(null)");
+                        } else {
+                            let _ = web
+                                .evaluate_script(&format!("diaryError({})", json!(text("lock"))));
                         }
                     }
                 }
             }
-            Event::UserEvent(Command::Unlock{pin:code})=>{
-                if pin.is_none(){
-                    if let Ok(entries)=journal.diary.open(&code){
-                        pin=Some(code);
-                        let _=web.evaluate_script(&format!("receiveDiary({})",json!(entries)));
-                    }else{
-                        let _=web.evaluate_script("diaryError('Неверный PIN-код или недоступен профиль Windows')");
+            Event::UserEvent(Command::Unlock { pin: code }) => {
+                if pin.is_none() {
+                    if let Ok(entries) = journal.diary.open(&code) {
+                        pin = Some(code);
+                        let _ = web.evaluate_script(&format!("receiveDiary({})", json!(entries)));
+                    } else {
+                        let _ = web.evaluate_script(&format!("diaryError({})", json!(text("pin"))));
                     }
                 }
             }
@@ -238,9 +249,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if (timer_changed || save)
             && let Err(e) = journal.save(&path)
         {
-            ui::alert(&format!(
-                "Изменения не сохранены. Проверьте доступ к папке и место на диске.\n{e}"
-            ));
+            ui::alert(&format!("{}\n{e}", text("changes")));
         }
         if let Some(today) = date {
             let stats = json!({"balance":journal.balance(),"mood":journal.mood(&today)});

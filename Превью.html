@@ -2,10 +2,12 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bullet Journal • Превью</title>
+<title>{{nav1}}</title>
 <link rel="stylesheet" href="preview/style.css">
 <link rel="stylesheet" href="preview/shop.css">
 <link rel="stylesheet" href="preview/feelings.css">
+<script defer src="preview/messages.js"></script>
+<script defer src="preview/lang.js"></script>
 <script defer src="preview/feelings.js"></script>
 <script defer src="preview/shop.js"></script>
 <script defer src="preview/rules.js"></script>
@@ -60,46 +62,46 @@
     </svg>
     <span>Bullet Journal</span>
   </div>
-  <nav aria-label="Разделы">
-    <button data-page="day" aria-current="page"><svg><use href="#sun"/></svg><span>Мой день</span></button>
-    <button data-page="week"><svg><use href="#week"/></svg><span>Планы на неделю</span></button>
-    <button data-page="month"><svg><use href="#month"/></svg><span>Планы на месяц</span></button>
-    <button data-page="habit"><svg><use href="#habit"/></svg><span>Трекер привычек</span></button>
-    <button data-page="feelings"><svg><use href="#smile"/></svg><span>Трекер настроения</span></button>
-    <button data-page="pet"><svg><use href="#paw"/></svg><span>Тамагочи</span></button>
+  <nav aria-label="{{nav2}}">
+    <button data-page="day" aria-current="page"><svg><use href="#sun"/></svg><span>{{nav3}}</span></button>
+    <button data-page="week"><svg><use href="#week"/></svg><span>{{nav4}}</span></button>
+    <button data-page="month"><svg><use href="#month"/></svg><span>{{nav5}}</span></button>
+    <button data-page="habit"><svg><use href="#habit"/></svg><span>{{nav6}}</span></button>
+    <button data-page="feelings"><svg><use href="#smile"/></svg><span>{{nav7}}</span></button>
+    <button data-page="pet"><svg><use href="#paw"/></svg><span>{{nav8}}</span></button>
   </nav>
   <button id="companion" data-page="pet"></button>
-  <button id="settings"><svg><use href="#gear"/></svg><span>Настройки</span></button>
+  <button id="settings"><svg><use href="#gear"/></svg><span>{{nav9}}</span></button>
 </aside>
 <main>
   <header>
     <div>
-      <h1><span>Мой день</span><svg width="37" height="34" viewBox="0 0 37 34" aria-hidden="true"><path fill="#ffc650" d="M14 3Q16 15 26 16 15 18 14 30 12 18 2 16 12 14 14 3"/><path fill="#b494f1" d="M28 0q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8"/><circle fill="#f3a5bd" cx="30" cy="24" r="2.6"/></svg></h1>
+      <h1><span>{{nav3}}</span><svg width="37" height="34" viewBox="0 0 37 34" aria-hidden="true"><path fill="#ffc650" d="M14 3Q16 15 26 16 15 18 14 30 12 18 2 16 12 14 14 3"/><path fill="#b494f1" d="M28 0q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8"/><circle fill="#f3a5bd" cx="30" cy="24" r="2.6"/></svg></h1>
       <div id="dates">
-        <button id="prev" aria-label="Назад"><svg><use href="#left"/></svg></button>
-        <button id="date" title="Вернуться к текущей дате"></button>
-        <button id="next" aria-label="Вперёд"><svg><use href="#right"/></svg></button>
+        <button id="prev" aria-label="{{nav10}}"><svg><use href="#left"/></svg></button>
+        <button id="date" title="{{nav11}}"></button>
+        <button id="next" aria-label="{{nav12}}"><svg><use href="#right"/></svg></button>
       </div>
     </div>
     <div class="tools">
-      <button id="wallet" title="Баланс и награды"><svg><use href="#coin"/></svg><b></b><svg><use href="#down"/></svg></button>
-      <button id="theme" aria-label="Оформление" title="Оформление"><svg><use href="#palette"/></svg></button>
+      <button id="wallet" title="{{nav13}}"><svg><use href="#coin"/></svg><b></b><svg><use href="#down"/></svg></button>
+      <button id="theme" aria-label="{{nav14}}" title="{{nav14}}"><svg><use href="#palette"/></svg></button>
     </div>
   </header>
-  <section id="timer" aria-label="Таймер Pomodoro">
+  <section id="timer" aria-label="{{nav15}}">
     <div id="phase" role="status"></div>
     <div id="clock" role="timer">25:00</div>
     <div class="controls">
-      <button id="start" class="primary"><svg><use href="#play"/></svg>Начать</button>
+      <button id="start" class="primary"><svg><use href="#play"/></svg>{{nav16}}</button>
       <button id="finish" hidden></button>
     </div>
-    <button id="music" aria-label="Музыка для таймера"><svg><use href="#note"/></svg><span>Выбрать музыку</span><svg><use href="#down"/></svg></button>
+    <button id="music" aria-label="{{nav17}}"><svg><use href="#note"/></svg><span>{{nav18}}</span><svg><use href="#down"/></svg></button>
   </section>
   <section class="panel" id="content"></section>
   <div class="announcement" role="status"></div>
 </main>
 <dialog aria-labelledby="modal-title">
-  <div class="row"><h2 id="modal-title"></h2><button id="close-modal" aria-label="Закрыть"><svg><use href="#close"/></svg></button></div>
+  <div class="row"><h2 id="modal-title"></h2><button id="close-modal" aria-label="{{nav19}}"><svg><use href="#close"/></svg></button></div>
   <div id="fields"></div>
   <div role="alert" id="error"></div>
 </dialog>

@@ -25,7 +25,6 @@ class Pomodoro {
 
   tick(now) {
     if (!this.running) return
-    // Keep the original transition time when Windows wakes or the tab was inactive.
     if (now >= this.deadline && this.phase === 'focus') {
       this.completed++
       this.startBreak(this.deadline, this.completed === 4)

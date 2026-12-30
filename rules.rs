@@ -21,7 +21,7 @@ impl TryFrom<u8> for Priority {
         [Self::Low, Self::Medium, Self::High]
             .get(index as usize)
             .copied()
-            .ok_or("Недопустимый приоритет")
+            .ok_or(crate::lang::text("priority"))
     }
 }
 impl From<Priority> for u8 {

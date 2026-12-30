@@ -1,58 +1,58 @@
 const pets = [
-  ['moti','Моти','Котёнок','Мур-р! Я оставил местечко у окна. Сядешь рядом?'],
-  ['fini','Фини','Фенёк','Слышу знакомые шаги! Я бы узнал их даже во сне.'],
-  ['ponchik','Пончик','Ёжик','Пых-пых! Я тут как раз заварил чай на двоих.']
+  ['moti',L.shop1,L.shop2,L.shop3],
+  ['fini',L.shop4,L.shop5,L.shop6],
+  ['ponchik',L.shop7,L.shop8,L.shop9]
 ].map(([id,name,kind,hello])=>({id,name,kind,hello,owned:new Map()}))
 let active = pets[0]
 let previewAll=false
 const stories={
   moti:{
-    favorite:0,place:'Лунная крыша',photos:['Сердце из нитки','Одна песня на двоих'],
-    pats:['Мур-р-р… И за ушком, пожалуйста!','Ой, ты нашёл кнопку мурчания!','Ещё чуточку… Я уже почти сплю.'],
+    favorite:0,place:L.shop10,photos:[L.shop11,L.shop12],
+    pats:[L.shop13,L.shop14,L.shop15],
     lines:[
-      'Мои наушники когда-то были мне велики. Я спал в одной чашечке, как в корзинке.',
-      'Первую открытку я подписал лапкой. Видишь крошечную точку? Это я чихнул от щекотки!',
-      'Помнишь, как мы распутывали клубок? Я держал нитку лапой, а у тебя получилось сердечко. Я его так и оставил.',
-      'Когда я боюсь грозы, я считаю капли на стекле. А сегодня мы сидели рядом, и я совсем забыл считать.',
-      'У меня есть тайная мелодия. Я придумал её из звука твоих шагов и стука дождя. Хочешь, промурлычу?',
-      'В ту ночь на крыше мы слушали одну песню на двоих. Она давно кончилась, а мы всё сидели и смотрели на огоньки.',
-      'Я принёс вторую подушку на свою крышу. Теперь у нас есть место, где можно просто молчать вместе.'
+      L.shop16,
+      L.shop17,
+      L.shop18,
+      L.shop19,
+      L.shop20,
+      L.shop21,
+      L.shop22
     ]
   },
   fini:{
-    favorite:2,place:'Закат в оазисе',photos:['Замок на двоих','Звездопад над дюнами'],
-    pats:['Ушки щекотно! А вот здесь в самый раз.','Слышишь? Это мой хвост стучит от радости!','Можно я положу мордочку тебе на ладонь?'],
+    favorite:2,place:L.shop23,photos:[L.shop24,L.shop25],
+    pats:[L.shop26,L.shop27,L.shop28],
     lines:[
-      'Когда я был крошкой, мне казалось, что если очень быстро махать ушами, можно взлететь.',
-      'Посылаю тебе солнечный лучик. Я поймал его утром, когда песок ещё был прохладным.',
-      'Наш замок простоял до первого ветра. Зато флажок я успел спасти! Теперь он живёт у меня под подушкой.',
-      'Я узнаю друзей по шагам. Твои звучат как сухой песок, который тихонько сыплется с лап.',
-      'Я рисовал карту пустыни и заметил, что все мои тропинки ведут к тебе. Пришлось нарисовать там домик.',
-      'Помнишь две кружки под звёздами? Знаешь, что я загадал? Чтобы у нас было побольше таких вечеров.',
-      'За самой высокой дюной есть маленький оазис. Я всё ждал, с кем разделить этот закат. Пойдём!'
+      L.shop29,
+      L.shop30,
+      L.shop31,
+      L.shop32,
+      L.shop33,
+      L.shop34,
+      L.shop35
     ]
   },
   ponchik:{
-    favorite:5,place:'Поляна светлячков',photos:['Ягодная прогулка','Чай при свете грибов'],
-    pats:['Пых-пых… Я пригладил иголочки для тебя!','Спасибо! Листик на макушке ещё на месте?','Так уютно, что даже носик перестал дрожать.'],
+    favorite:5,place:L.shop36,photos:[L.shop37,L.shop38],
+    pats:[L.shop39,L.shop40,L.shop41],
     lines:[
-      'Листик на моей макушке — от старого клёна у дома. В дождь он служит мне зонтиком.',
-      'Я засушил для тебя первый листочек осени. Если поднести его к уху, можно услышать шорох леса.',
-      'Мы собирали малину для пирога, а домой принесли полкорзинки. Честно, я проверял каждую ягодку на сладость!',
-      'Раньше я всегда сворачивался в клубок от громких звуков. Теперь, когда ты рядом, я сперва выглядываю.',
-      'Я вылепил две чашечки из глины. Одна вышла чуть кривой. Оставлю её себе — в неё помещается больше мёда!',
-      'В тот вечер мы так долго болтали за чаем, что светлячки уснули прямо на скатерти. Помнишь?',
-      'Я выложил дорожку из светящихся грибов до нашей поляны. Приходи в любое время, чайник уже на плите.'
+      L.shop42,
+      L.shop43,
+      L.shop44,
+      L.shop45,
+      L.shop46,
+      L.shop47,
+      L.shop48
     ]
   }
 }
 const gifts = [
-  ['Клубочек',15,'Мур! Подержи кончик, я обмотаю весь дом!','А если закопать клубок, ниточка покажет, где мой клад!','Ой, зацепился за иголку. Кажется, я вяжу шарфик!'],
-  ['Утёнок',25,'Он сказал «кря». Я ответил «мяу». Мы подружились!','Кря! Ой, в моих ушах это прозвучало дважды!','У него лапки ещё короче моих! Будем топать вместе.'],
-  ['Звёздочка',35,'Помну её лапками… Всё, подушка готова!','Одна звезда с неба спустилась прямо мне в лапы!','Такая же колючая на вид, как я. А внутри мягкая!'],
-  ['Книга сказок',45,'Почитай мне про кота в сапогах. Я буду мурчать за кота!','Читай хоть шёпотом, я весь внимание. И немножко уши!','А в этой сказке есть лес? Покажу тебе мою тропинку!'],
-  ['Мягкий плед',60,'Тут что-то шевелится… А, это мой хвост!','Наконец-то плед, под который помещаются оба уха!','Свернусь в клубочек. Получится пончик с начинкой!'],
-  ['Ночник-грибок',75,'Мур-р… Смотри, какая у меня на стене огромная тень!','Как маленькое солнце в пустыне. И совсем не печёт!','Теперь у моей норки есть маяк. Я всегда найду дорогу домой!']
+  [L.shop49,15,L.shop50,L.shop51,L.shop52],
+  [L.shop53,25,L.shop54,L.shop55,L.shop56],
+  [L.shop57,35,L.shop58,L.shop59,L.shop60],
+  [L.shop61,45,L.shop62,L.shop63,L.shop64],
+  [L.shop65,60,L.shop66,L.shop67,L.shop68],
+  [L.shop69,75,L.shop70,L.shop71,L.shop72]
 ].map(([name,cost,...lines],id)=>{
   const price=globalThis.journalApp?.prices[id] ?? cost
   return {name,price,points:price/5,lines,id}
@@ -85,7 +85,7 @@ function give(pet,gift,earned){
   pet.shown=gift
   return true
 }
-const levels=['Знакомство','Симпатия','Приятели','Друзья','Близкие друзья','Неразлучные друзья','Лучшие друзья']
+const levels=[L.shop73,L.shop74,L.shop75,L.feelings21,L.shop76,L.shop77,L.shop78]
 const targets=[20,30,45,60,80,100,125]
 function pointsFor(pet,gift){
   return gift.points+(stories[pet.id].favorite===gift.id?3:0)
@@ -111,8 +111,8 @@ function album(index){
   const unlocked=previewAll?6:friendship(active).level
   const photo=[2,5].indexOf(index)
   const card=[1,3,4].indexOf(index)
-  const title=photo>=0?story.photos[photo]:index===6?story.place:index===0?'Знакомство':`Открытка от ${['Моти','Фини','Пончика'][row]}`
-  modal('Наш альбом',`<div class="stack scrapbook">
+  const title=photo>=0?story.photos[photo]:index===6?story.place:index===0?L.shop73:`${L.shop79} ${[L.shop1,L.shop4,L.shop80][row]}`
+  modal(L.shop81,`<div class="stack scrapbook">
     <div class="chapters">${levels.map((name,i)=>`<button aria-label="${i+1}. ${name}" ${i>unlocked?'disabled':''} aria-pressed="${i===index}" title="${name}">${i+1}</button>`).join('')}</div>
     <div class="keepsake">
       ${photo>=0?`<img class="photo" src="art/memories-${row}-${photo}.png" alt="${title}">`:
@@ -120,12 +120,12 @@ function album(index){
       `<div class="postcard" style="background-image:url(art/${index===6?'worlds-'+row+'-0':'room'}.png)">
         ${index===6?'':portrait(active,'happy')}
       </div>`}
-      <div class="letter"><small>${levels[index]} · ${photo>=0?'Фото на память':index===6?'Секретный фон':`История ${index+1} из 7`}</small>
+      <div class="letter"><small>${levels[index]} · ${photo>=0?L.shop82:index===6?L.shop83:`${L.shop84} ${index+1} ${L.shop85}`}</small>
         <h3>${title}</h3><p>${story.lines[index]}</p><b>${active.name} ${icon('heart')}</b>
       </div>
     </div>
-    ${index===6?`<button id="scene" class="primary">${active.secret?'Вернуть комнату':'Выбрать этот фон'}</button>`:
-      index<unlocked?'<button id="next-story" class="primary">Следующая история</button>':`<p>Следующая история откроется на уровне «${levels[index+1]}».</p>`}
+    ${index===6?`<button id="scene" class="primary">${active.secret?L.shop86:L.shop87}</button>`:
+      index<unlocked?`<button id="next-story" class="primary">${L.shop88}</button>`:`<p>${L.shop89}${levels[index+1]}».</p>`}
   </div>`)
   document.querySelectorAll('.chapters button').forEach((b,i)=>b.onclick=()=>album(i))
   if($('#next-story')) $('#next-story').onclick=()=>album(index+1)
@@ -145,47 +145,47 @@ function renderShop(state,status,daily){
   const available=previewAll?6:level
   const secret=available===6 && active.secret
   const greeting=level>=3 ? [
-    'Узнаю твои шаги и уже мурчу. Как хорошо, что ты здесь!',
-    'Расскажу тебе секрет… Иногда я слушаю, как растут цветы!',
-    'С тобой можно и не сворачиваться в клубочек. Давай обнимемся!'
+    L.shop90,
+    L.shop91,
+    L.shop92
   ][pets.indexOf(active)] : active.hello
   const repeat=[
-    'Теперь у меня целая корзинка клубков! Какой покатим первым?',
-    'Кря-кря! Собираю целый утиный хор.',
-    'Ещё звёздочка! Скоро у нас будет своё созвездие.',
-    'Ещё одна сказка! Прочитаем её сегодня перед сном?',
-    'Теперь можно построить домик из пледов. Залезай!',
-    'Ещё один огонёк! Давай сделаем светящуюся тропинку.'
+    L.shop93,
+    L.shop94,
+    L.shop95,
+    L.shop96,
+    L.shop97,
+    L.shop98
   ]
   const line=shown ? (active.owned.get(shown)%2 ? shown.lines[pets.indexOf(active)] : repeat[shown.id]) : greeting
   $('#content').innerHTML=`
     <div class="room" ${secret?`style="background-image:url(art/worlds-${pets.indexOf(active)}-0.png)"`:''}>
-      <button class="friend" aria-label="Погладить: ${active.name}">${portrait(active,state)}${shown?`<img class="toy" src="art/gifts-${shown.id}.png" alt="${shown.name}">`:''}</button>
+      <button class="friend" aria-label="${L.shop99} ${active.name}">${portrait(active,state)}${shown?`<img class="toy" src="art/gifts-${shown.id}.png" alt="${shown.name}">`:''}</button>
       <div class="speech"><b>${active.name} ${icon('heart')}</b><span role="status">${line}</span></div>
-      <button id="pat">${icon('heart')} Погладить</button>
-      <button id="today" title="Питомец радуется, когда выполнена хотя бы половина задач. К задачам на сегодня">${active.name} ${status} · Задачи: ${completed(daily)} из ${daily.length} ${icon('right')}</button>
+      <button id="pat">${icon('heart')} ${L.shop100}</button>
+      <button id="today" title="${L.shop101}">${active.name} ${status} ${L.shop102} ${completed(daily)} ${L.shop103} ${daily.length} ${icon('right')}</button>
     </div>
     <div class="bond">
-      <div><small>Дружба · Уровень ${level+1} из 7</small><strong>${levels[level]}</strong></div>
+      <div><small>${L.shop104} ${level+1} ${L.shop85}</small><strong>${levels[level]}</strong></div>
       <div class="meter">
-        <div><span>${icon('heart')} ${value} / ${max}</span><small>${full?'Шкала заполнена':levels[level+1]?`Дальше: ${levels[level+1]}`:'Последний уровень'}</small></div>
-        <progress aria-label="Очки дружбы" value="${value}" max="${max}"></progress>
+        <div><span>${icon('heart')} ${value} / ${max}</span><small>${full?L.shop105:levels[level+1]?`${L.shop106} ${levels[level+1]}`:L.shop107}</small></div>
+        <progress aria-label="${L.shop108}" value="${value}" max="${max}"></progress>
       </div>
-      <div class="links"><button id="levels">Все уровни ${icon('right')}</button>
-      <button id="album">Наш альбом · ${available+1}/7 ${icon('right')}</button></div>
+      <div class="links"><button id="levels">${L.shop109} ${icon('right')}</button>
+      <button id="album">${L.shop110} ${available+1}/7 ${icon('right')}</button></div>
     </div>
-    <div class="shophead"><h2>Лавка подарков</h2><button id="collection">Мои подарки · ${active.owned.size} ${icon('right')}</button></div>
+    <div class="shophead"><h2>${L.shop111}</h2><button id="collection">${L.shop112} ${active.owned.size} ${icon('right')}</button></div>
     <div class="shelf">${gifts.map(g=>{
       const short=stats.balance<g.price
       const favorite=story.favorite===g.id
       return `<article class="${favorite?'favorite':''}"><img src="art/gifts-${g.id}.png" alt=""><div><h3>${g.name}</h3>
-        <span class="points">${icon('heart')} ${full?'Максимум':`+${pointsFor(active,g)} к дружбе`}</span>
-        ${favorite?'<span class="bonus" title="Бонус уже включён в очки дружбы">Любимое</span>':''}
-        <button id="gift${g.id}" aria-label="${g.name}: подарить за ${g.price} монет" ${short?'disabled':''}>
-        Подарить ${icon('coin')} ${g.price}</button></div></article>`
+        <span class="points">${icon('heart')} ${full?L.shop113:`+${pointsFor(active,g)} ${L.shop114}`}</span>
+        ${favorite?`<span class="bonus" title="${L.shop115}">${L.shop116}</span>`:''}
+        <button id="gift${g.id}" aria-label="${g.name}${L.shop117} ${g.price} ${L.shop118}" ${short?'disabled':''}>
+        ${L.shop119} ${icon('coin')} ${g.price}</button></div></article>`
     }).join('')}</div>
-    <div class="demo"><span>Любимый подарок даёт ещё 3 очка. Бонус уже учтён.</span>
-      ${desktop?'':`<button id="peek">${previewAll?'Превью: скрыть будущие награды':'Превью: открыть все награды'}</button>`}</div>`
+    <div class="demo"><span>${L.shop120}</span>
+      ${desktop?'':`<button id="peek">${previewAll?L.shop121:L.shop122}</button>`}</div>`
   if(!desktop) $('#peek').onclick=()=>{
     previewAll=!previewAll
     render()
@@ -202,14 +202,14 @@ function renderShop(state,status,daily){
       active.restore=setTimeout(()=>pic.src=`art/${active.id}-${state==='sad'?1:2}.png`,2500)
     }
   }
-  $('#levels').onclick=()=>modal('Уровни дружбы',`<div class="stack">
-    <p>5 монет дают 1 очко дружбы. Любимый подарок «${gifts[story.favorite].name}» даёт ещё 3 очка. Остаток переходит на следующий уровень.</p>
+  $('#levels').onclick=()=>modal(L.shop123,`<div class="stack">
+    <p>${L.shop124}${gifts[story.favorite].name}${L.shop125}</p>
     ${levels.map((name,i)=>`<div class="rank ${level===i?'current':''}"><b>${i+1}. ${name}</b>
       <span>${i<level?targets[i]:i===level?value:0} / ${targets[i]} ${icon('heart')}</span></div>`).join('')}
-    <p>Когда последняя шкала заполнена, можно продолжать дарить подарки ради реакции питомца.</p></div>`)
+    <p>${L.shop126}</p></div>`)
   $('#collection').onclick=()=>{
-    modal('Мои подарки',`<div class="stack"><p>${active.owned.size?'Выбери, что поставить рядом с питомцем. Монеты и очки дружбы не изменятся.':'Здесь появятся подарки для питомца. Подари первый в лавке!'}</p>
-      ${[...active.owned].map(([gift,count])=>`<button class="option" id="show${gift.id}"><img width="42" src="art/gifts-${gift.id}.png" alt="">${gift.name} × ${count}<small>${gift===shown?'Убрать':'Поставить'}</small></button>`).join('')}</div>`)
+    modal(L.shop127,`<div class="stack"><p>${active.owned.size?L.shop128:L.shop129}</p>
+      ${[...active.owned].map(([gift,count])=>`<button class="option" id="show${gift.id}"><img width="42" src="art/gifts-${gift.id}.png" alt="">${gift.name} × ${count}<small>${gift===shown?L.shop130:L.shop131}</small></button>`).join('')}</div>`)
     for(const gift of active.owned.keys()) $('#show'+gift.id).onclick=()=>{
       active.shown=gift===shown?null:gift
       save()
@@ -224,8 +224,8 @@ function renderShop(state,status,daily){
     render()
     const next=friendship(active)
     if(next.level!==level) album(next.level)
-    else if(next.value===next.max && !full) notify('Вы заполнили все шкалы дружбы!')
-    $('.announcement').textContent=`${$('.speech').innerText}. ${levels[next.level]}: ${next.value} из ${next.max}`
+    else if(next.value===next.max && !full) notify(L.shop132)
+    $('.announcement').textContent=`${$('.speech').innerText}. ${levels[next.level]}: ${next.value} ${L.shop103} ${next.max}`
     $('#gift'+gift.id).focus({preventScroll:true})
     if($('.room').getBoundingClientRect().top<0) $('.room').scrollIntoView({block:'start'})
   }

@@ -17,27 +17,27 @@ function key(period, date) {
   const d = period === 'week' ? monday(date) : date
   return `${d.getFullYear()}-${d.getMonth()}-${period === 'month' ? 1 : d.getDate()}`
 }
-const label = (date, format) => date.toLocaleDateString('ru-RU',format)
+const label = (date, format) => date.toLocaleDateString(L.locale,format)
 const shortDate = date => label(date,{day:'numeric', month:'long'})
 const upper = s => s[0].toUpperCase()+s.slice(1)
-const priorities = ['Низкий', 'Средний', 'Высокий']
+const priorities = [L.journal1, L.journal2, L.journal3]
 const tasks = desktop?.data.tasks ?? []
 function seed(period, items) {
   if(desktop) return
   for (const [name,priority,done=false] of items) tasks.push({name,priority,done,period,date:key(period,today)})
 }
 seed('day',[
-  ['Подготовить презентацию',2],['Заняться английским',1],['Прочитать 20 страниц',0],
-  ['Сделать утреннюю зарядку',1,true],['Составить список покупок',0,true],['Разобрать почту',2,true]
+  [L.journal4,2],[L.journal5,1],[L.journal6,0],
+  [L.journal7,1,true],[L.journal8,0,true],[L.journal9,2,true]
 ])
 seed('week',[
-  ['Закончить эскизы для портфолио',2],['Встретиться с друзьями',0],['Сходить на йогу',1,true],['Записаться к стоматологу',0,true]
+  [L.journal10,2],[L.journal11,0],[L.journal12,1,true],[L.journal13,0,true]
 ])
 seed('month',[
-  ['Пройти курс по иллюстрации',2],['Спланировать поездку',1],['Дочитать книгу',0],['Обновить портфолио',2,true],['Составить бюджет',1,true]
+  [L.journal14,2],[L.journal15,1],[L.journal16,0],[L.journal17,2,true],[L.journal18,1,true]
 ])
-const titles = {day:'Мой день',week:'Планы на неделю',month:'Планы на месяц',habit:'Трекер привычек',pet:'Тамагочи'}
-titles.feelings='Трекер настроения'
+const titles = {day:L.nav3,week:L.nav4,month:L.nav5,habit:L.nav6,pet:L.nav8}
+titles.feelings=L.nav7
 let page = !desktop && ['#habit','#pet','#feelings','#week'].includes(location.hash) ? location.hash.slice(1) : 'day'
 const dates = {day:today, week:today, month:today, habit:today,feelings:today}
 if(desktop){
@@ -60,10 +60,9 @@ function receiveStats(next,force=false){
   stats = next
   const {balance,mood} = stats
   $('#wallet b').textContent = balance
-  $('#wallet').setAttribute('aria-label',`Баланс: ${balance} монет. Правила наград`)
+  $('#wallet').setAttribute('aria-label',L.journalBalance.replace('{balance}',balance))
   renderPet(mood)
 }
-// Store only the media selected in the system file picker, in the local WebView profile.
 function media(name,file){
   return new Promise((resolve,reject)=>{
     const request = indexedDB.open('bullet-journal',1)
@@ -86,7 +85,6 @@ function modal(title,html) {
   $('#error').textContent = ''
   if (!dialog.open) dialog.showModal()
 }
-// The embedded preview allows local edits but blocks form submissions.
 function onSave(save){
   const form = $('form')
   const button = form.querySelector('.primary')
@@ -111,15 +109,15 @@ function notify(text) {
   $('#toast').textContent = text
   toastId = setTimeout(()=> $('#toast').textContent = '',2300)
 }
-const priorityTag = p => `<span class="priority p${p}" title="${priorities[p]} приоритет">${icon('flag')}${priorities[p]}</span>`
+const priorityTag = p => `<span class="priority p${p}" title="${priorities[p]} ${L.journal21}">${icon('flag')}${priorities[p]}</span>`
 const amount = n => `<span class="amount">+${n}${icon('coin')}</span>`
 const weeklyRatings = new Map(Object.entries(desktop?.data.ratings??{}))
 function renderWeeklyRating(){
   const week = key('week',dates.week)
   $('#content').insertAdjacentHTML('beforeend',`<section class="week-rating">
-    <h3>Продуктивность недели</h3>
-    <div class="quality" role="group" aria-label="Продуктивность недели">
-      ${[1,2,3,4,5].map(n=>`<button aria-label="${n} из 5" title="${n} из 5">${icon('star')}</button>`).join('')}
+    <h3>${L.journal22}</h3>
+    <div class="quality" role="group" aria-label="${L.journal22}">
+      ${[1,2,3,4,5].map(n=>`<button aria-label="${n} ${L.journal23}" title="${n} ${L.journal23}">${icon('star')}</button>`).join('')}
       <span role="status"></span>
     </div>
   </section>`)
@@ -130,7 +128,7 @@ function renderWeeklyRating(){
       star.classList.toggle('lit',i<score)
       star.setAttribute('aria-pressed',String(i+1===score))
     })
-    $('.week-rating .quality span').textContent = score ? `${score} из 5` : 'Без оценки'
+    $('.week-rating .quality span').textContent = score ? `${score} ${L.journal23}` : L.journal24
   }
   stars.forEach((star,i)=>star.onclick=()=>{
     if(weeklyRatings.get(week)===i+1) weeklyRatings.delete(week)
@@ -142,19 +140,19 @@ function renderWeeklyRating(){
 }
 function renderList(items) {
   const count = completed(items)
-  const heading = {day:'Задачи на день',week:'Задачи на неделю',month:'Задачи на месяц'}[page]
+  const heading = {day:L.journal25,week:L.journal26,month:L.journal27}[page]
   $('#content').innerHTML = `
     <div class="row head">
       <h2>${heading}<span class="count">${count} / ${items.length}</span></h2>
-      <button class="primary" id="add" aria-label="Добавить задачу">${icon('plus')}Добавить задачу</button>
+      <button class="primary" id="add" aria-label="${L.journal28}">${icon('plus')}${L.journal28}</button>
     </div>
     <div class="progress"><i style="width:${100*count/(items.length||1)}%"></i></div>
     ${items.map(t=>`<div class="task ${t.done?'done':''}">
       <button class="toggle" role="checkbox" aria-label="${escapeText(t.name)}" aria-checked="${t.done}">${t.done?icon('check'):''}</button>
-      <button class="task-name" title="Изменить задачу">${escapeText(t.name)}</button>
+      <button class="task-name" title="${L.journal29}">${escapeText(t.name)}</button>
       ${priorityTag(t.priority)}${amount(reward(t))}
-      <button class="more" aria-label="Действия: ${escapeText(t.name)}">${icon('more')}</button>
-    </div>`).join('') || '<p class="empty">Здесь пока нет задач</p>'}`
+      <button class="more" aria-label="${L.journal30} ${escapeText(t.name)}">${icon('more')}</button>
+    </div>`).join('') || `<p class="empty">${L.journal31}</p>`}`
   if(page==='week') renderWeeklyRating()
   $('#add').onclick = () => taskForm()
   document.querySelectorAll('.task').forEach((row,i)=>{
@@ -162,7 +160,7 @@ function renderList(items) {
     row.querySelector('.toggle').onclick = e => {
       task.done = !task.done
       save()
-      notify(`${task.done ? '+' : '−'}${reward(task)} монет`)
+      notify(`${task.done ? '+' : '−'}${reward(task)} ${L.shop118}`)
       render()
       if (e.detail === 0) document.querySelectorAll('.toggle')[i].focus()
     }
@@ -170,19 +168,19 @@ function renderList(items) {
   })
 }
 function taskForm(task) {
-  modal(task?'Изменить задачу':'Новая задача',`<form>
-    <label>Название<input name="title" placeholder="Что нужно сделать?" maxlength="150" value="${escapeText(task?.name||'')}" required pattern=".*\\S.*"></label>
-    <fieldset><legend>Приоритет *</legend><div class="choices">${priorities.map((_,p)=>`
+  modal(task?L.journal29:L.journal32,`<form>
+    <label>${L.feelings117}<input name="title" placeholder="${L.journal33}" maxlength="150" value="${escapeText(task?.name||'')}" required pattern=".*\S.*"></label>
+    <fieldset><legend>${L.journal34}</legend><div class="choices">${priorities.map((_,p)=>`
       <label><input type="radio" name="priority" value="${p}" ${task?.priority===p?'checked':''} required>${priorityTag(p)}</label>`).join('')}</div>
     </fieldset>
     <div class="note" id="worth"></div>
-    <div class="actions">${task?'<button type="button" class="danger">Удалить</button>':''}<button class="primary">${task?'Сохранить':'Добавить задачу'}</button></div>
+    <div class="actions">${task?`<button type="button" class="danger">${L.feelings126}</button>`:''}<button class="primary">${task?L.journal35:L.journal28}</button></div>
   </form>`)
   const form = $('form')
   form.elements.title.focus()
   form.onchange = () => {
     const p = form.elements.priority.value
-    $('#worth').innerHTML = p ? `Награда за выполнение: ${amount(rewards[page][p])}` : 'Выберите приоритет для расчёта награды'
+    $('#worth').innerHTML = p ? `${L.journal36} ${amount(rewards[page][p])}` : L.journal37
   }
   form.onchange()
   onSave(() => {
@@ -195,7 +193,7 @@ function taskForm(task) {
     render()
   })
   if(task) $('.danger').onclick = () => {
-    modal('Удалить задачу?',`<div class="stack"><p>${escapeText(task.name)}${task.done?`<br>Баланс уменьшится на ${reward(task)} монет.`:''}</p><div class="actions"><button id="cancel">Отмена</button><button class="primary" id="remove">Удалить</button></div></div>`)
+    modal(L.journal38,`<div class="stack"><p>${escapeText(task.name)}${task.done?`<br>${L.journal39} ${reward(task)} ${L.journal40}`:''}</p><div class="actions"><button id="cancel">${L.feelings125}</button><button class="primary" id="remove">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick = () => dialog.close()
     $('#remove').onclick = () => {
       tasks.splice(tasks.indexOf(task),1)
@@ -230,10 +228,10 @@ function render() {
 function renderPet(state) {
   const daily = list('day',today)
   const cat = portrait(active,state)
-  const message = {happy:'У нас всё получается!',sad:'Давай начнём с малого',sleep:'Сегодня отдыхаем'}[state]
-  const status = {happy:'радуется',sad:'грустит',sleep:'отдыхает'}[state]
+  const message = {happy:L.journal41,sad:L.journal42,sleep:L.journal43}[state]
+  const status = {happy:L.journal44,sad:L.journal45,sleep:L.journal46}[state]
   $('#companion').innerHTML = `${cat}<strong>${active.name} ${icon('heart')}</strong>${message}`
-  $('#companion').setAttribute('aria-label',`${active.name} ${status}. Открыть Тамагочи`)
+  $('#companion').setAttribute('aria-label',`${active.name} ${status}${L.journal47}`)
   $('#content').classList.toggle('shop',page==='pet')
   if(page==='pet'){
     renderShop(state,status,daily)
@@ -261,13 +259,13 @@ function shift(n){
 $('#prev').onclick = ()=>shift(-1)
 $('#next').onclick = ()=>shift(1)
 $('#date').onclick = ()=>{dates[page]=today;render()}
-$('#wallet').onclick = ()=>modal('Баланс и награды',`<div class="stack">
-    <strong>На счету: ${stats.balance} монет</strong>
-    <table><thead><tr><th>Приоритет</th><th>День</th><th>Неделя</th><th>Месяц</th></tr></thead>
+$('#wallet').onclick = ()=>modal(L.nav13,`<div class="stack">
+    <strong>${L.journal48} ${stats.balance} ${L.shop118}</strong>
+    <table><thead><tr><th>${L.journal49}</th><th>${L.journal50}</th><th>${L.journal51}</th><th>${L.journal52}</th></tr></thead>
     <tbody>${priorities.map((p,i)=>`<tr><th>${p}</th><td>${rewards.day[i]}</td><td>${rewards.week[i]}</td><td>${rewards.month[i]}</td></tr>`).join('')}</tbody></table>
-    <p>За выполненные задачи начисляются монеты. У всех питомцев общий баланс. Если отменить или удалить выполненную задачу, её награда вычтется. Подарки останутся, а недостающие монеты покроют следующие награды.</p></div>`)
-const pictures = ['Гантели','Стакан воды','Книги','Кеды','Спящий Моти','Палитра']
-const habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)})) : ['Утренняя зарядка','Пить воду','Читать 20 минут','Прогулка','Лечь до 23:00','Рисовать'].map((name,i)=>{
+    <p>${L.journal53}</p></div>`)
+const pictures = [L.journal54,L.journal55,L.journal56,L.journal57,L.journal58,L.journal59]
+const habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)})) : [L.journal60,L.journal61,L.journal62,L.feelings25,L.journal63,L.journal64].map((name,i)=>{
   const days = new Set()
   for(let n=-13;n<=0;n++){
     if((n+i*2)%5 && (n-i)%4) days.add(key('day',plusDays(today,n)))
@@ -275,14 +273,14 @@ const habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)}
   return {name,days,picture:i}
 })
 function habitForm(habit){
-  modal(habit?'Изменить привычку':'Новая привычка',`<form>
-    <label>Название<input name="habit" maxlength="60" required pattern=".*\\S.*" value="${escapeText(habit?.name || '')}" placeholder="Например, заниматься йогой"></label>
-    <fieldset><legend>Рисунок и цвет карточки</legend><div class="picture-options">
+  modal(habit?L.journal65:L.journal66,`<form>
+    <label>${L.feelings117}<input name="habit" maxlength="60" required pattern=".*\S.*" value="${escapeText(habit?.name || '')}" placeholder="${L.journal67}"></label>
+    <fieldset><legend>${L.journal68}</legend><div class="picture-options">
       ${pictures.map((name,i)=>`<label class="art${i}" title="${name}">
         <input type="radio" name="picture" aria-label="${name}" value="${i}" ${i===(habit?.picture ?? 0)?'checked':''}>
         <span class="habit-art"></span></label>`).join('')}
     </div></fieldset>
-    <div class="actions">${habit?'<button type="button" class="danger">Удалить</button>':''}<button class="primary">${habit?'Сохранить':'Добавить привычку'}</button></div>
+    <div class="actions">${habit?`<button type="button" class="danger">${L.feelings126}</button>`:''}<button class="primary">${habit?L.journal35:L.journal69}</button></div>
   </form>`)
   $('form input').focus()
   onSave(form=>{
@@ -296,8 +294,8 @@ function habitForm(habit){
     $('.habit-card button')?.focus({preventScroll:true})
   })
   if(habit) $('.danger').onclick=()=>{
-    modal('Удалить привычку?',`<div class="stack"><p>«${escapeText(habit.name)}» и все её отметки будут удалены.</p>
-      <div class="actions"><button id="cancel">Отмена</button><button class="primary" id="remove">Удалить</button></div></div>`)
+    modal(L.journal70,`<div class="stack"><p>«${escapeText(habit.name)}${L.journal71}</p>
+      <div class="actions"><button id="cancel">${L.feelings125}</button><button class="primary" id="remove">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick=()=>dialog.close()
     $('#remove').onclick=()=>{
       habits.splice(habits.indexOf(habit),1)
@@ -315,20 +313,20 @@ function renderHabits(start){
   $('#content').innerHTML = `
     <div class="row habit-tools">
       <label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-        <input id="find-habit" type="search" aria-label="Найти привычку" placeholder="Найти привычку"></label>
-      <button class="primary" id="add" aria-label="Добавить привычку">${icon('plus')}Добавить привычку</button>
+        <input id="find-habit" type="search" aria-label="${L.journal72}" placeholder="${L.journal72}"></label>
+      <button class="primary" id="add" aria-label="${L.journal69}">${icon('plus')}${L.journal69}</button>
     </div>
     <div class="habit-grid">${habits.map((h,row)=>`
       <article class="habit-card art${h.picture}" aria-labelledby="name-${row}">
         <div class="illustration"><span class="habit-art"></span></div>
-        <div class="row"><h2 id="name-${row}"><button class="edit-habit" title="Изменить привычку">${escapeText(h.name)}</button></h2><span class="count" aria-live="polite"></span></div>
+        <div class="row"><h2 id="name-${row}"><button class="edit-habit" title="${L.journal65}">${escapeText(h.name)}</button></h2><span class="count" aria-live="polite"></span></div>
         <div class="days">${week.map((d,i)=>`
           <button data-day="${i}" ${dates[i]===todayKey?'aria-current="date"':''}
             aria-label="${escapeText(h.name)}, ${shortDate(d)}" title="${shortDate(d)}">
             ${upper(label(d,{weekday:'short'}))}<span>${icon('check')}<b>${d.getDate()}</b></span>
           </button>`).join('')}</div>
       </article>`).join('')}</div>
-    <p class="empty" role="status" hidden>${habits.length?'Такой привычки пока нет. Измените запрос или добавьте её.':'Добавьте первую привычку и выберите для неё рисунок.'}</p>`
+    <p class="empty" role="status" hidden>${habits.length?L.journal73:L.journal74}</p>`
   const cards = [...document.querySelectorAll('.habit-card')]
   cards.forEach((card,row)=>{
     card.querySelector('.edit-habit').onclick=()=>habitForm(habits[row])
@@ -358,8 +356,8 @@ function renderHabits(start){
   $('#add').onclick = ()=>habitForm()
 }
 const themes = [
-  ['Лаванда','#f4f1fc','#ceb7f5'], ['Розовый','#fceaf3','#f8bfd9'], ['Красный','#ffe7e6','#ffa29f'],
-  ['Голубой','#e4f3ff','#a5d6fc'], ['Сирень','#f2e3fa','#d59ce8']
+  [L.journal75,'#f4f1fc','#ceb7f5'], [L.journal76,'#fceaf3','#f8bfd9'], [L.journal77,'#ffe7e6','#ffa29f'],
+  [L.journal78,'#e4f3ff','#a5d6fc'], [L.journal79,'#f2e3fa','#d59ce8']
 ]
 let background = 0
 let picture
@@ -375,11 +373,11 @@ function chooseTheme(index){
   dialog.close()
 }
 function themesModal(){
-  modal('Оформление',`<div class="stack"><strong>Фон приложения</strong><div class="choices">${themes.map(([name,,color],i)=>`<button class="swatch" style="background:${color}" title="${name}" aria-label="${name}" aria-pressed="${background===i}">${background===i ? icon('check'):''}</button>`).join('')}</div>
-    <button id="photo" class="file">${icon('plus')}Загрузить свой фон</button>
+  modal(L.nav14,`<div class="stack"><strong>${L.journal80}</strong><div class="choices">${themes.map(([name,,color],i)=>`<button class="swatch" style="background:${color}" title="${name}" aria-label="${name}" aria-pressed="${background===i}">${background===i ? icon('check'):''}</button>`).join('')}</div>
+    <button id="photo" class="file">${icon('plus')}${L.journal81}</button>
     <input type="file" id="image" hidden accept="image/png,image/jpeg,image/webp">
-    ${picture?'<button class="option" id="reuse">Мой загруженный фон</button>':''}
-    <p>PNG, JPG или WebP. Изображение остаётся на компьютере.</p></div>`)
+    ${picture?`<button class="option" id="reuse">${L.journal82}</button>`:''}
+    <p>${L.journal83}</p></div>`)
   document.querySelectorAll('.swatch').forEach((b,i)=>b.onclick=()=>chooseTheme(i))
   if(picture) $('#reuse').onclick = ()=>chooseTheme(-1)
   $('#photo').onclick = ()=>$('#image').click()
@@ -393,14 +391,14 @@ function themesModal(){
       await img.decode()
     } catch {
       URL.revokeObjectURL(img.src)
-      $('#error').textContent = 'Не удалось прочитать изображение. Выберите PNG, JPG или WebP.'
+      $('#error').textContent = L.journal84
       return
     }
     if(desktop) {
       try { await media('picture',file) }
       catch {
         URL.revokeObjectURL(img.src)
-        $('#error').textContent = 'Не удалось сохранить фон. Проверьте свободное место.'
+        $('#error').textContent = L.journal85
         return
       }
     }
@@ -416,7 +414,7 @@ if(desktop){
   media('picture').then(file=>{
     if(file && !picture) picture = URL.createObjectURL(file)
     if(background===-1 && picture) applyTheme(-1)
-  }).catch(()=>notify('Не удалось загрузить сохранённый фон'))
+  }).catch(()=>notify(L.journal86))
   send('today',{today:key('day',today)})
   function checkDate(){
     const now = new Date()

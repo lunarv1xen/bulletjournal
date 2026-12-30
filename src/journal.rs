@@ -109,7 +109,6 @@ pub struct Journal {
 
 impl Journal {
     pub fn accepts(&self, data: &Data) -> bool {
-        // Undoing a task may reduce earnings below earlier purchases.
         data.valid()
             && data.pets.spent() <= self.data.pets.spent() + self.balance()
             && data
@@ -151,10 +150,9 @@ impl Journal {
         if !journal.data.valid() || !journal.timer.valid() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Повреждён файл журнала",
+                crate::lang::text("corrupt"),
             ));
         }
-        // Never resume audio or count unattended sessions on startup.
         journal.timer.paused |= journal.timer.phase != crate::timer::Phase::Focus
             || journal.timer.remaining < 25 * 60_000;
         Ok(journal)

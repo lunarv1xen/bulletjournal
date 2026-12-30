@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+global.L = require('../lang/ru-ru.json')
 const { pets, gifts, give, coinsLeft, friendship, pointsFor, stories, petData, restorePets } = require('./shop')
 
 assert.equal(pets.length,3)

@@ -11,8 +11,15 @@ macro_rules! art {
 }
 
 pub fn serve(path: &str) -> Response<Cow<'static, [u8]>> {
+    if path == "/preview/messages.js" {
+        return Response::builder()
+            .header("Content-Type", "text/javascript; charset=utf-8")
+            .body(Cow::Owned(crate::lang::script()))
+            .unwrap();
+    }
     let (mime, bytes): (&str, &'static [u8]) = match path {
         "/" => ("text/html; charset=utf-8", include_bytes!("../Превью.html")),
+        "/preview/lang.js" => ("text/javascript", include_bytes!("../preview/lang.js")),
         "/preview/rules.js" => ("text/javascript", include_bytes!("../preview/rules.js")),
         "/preview/journal.js" => ("text/javascript", include_bytes!("../preview/journal.js")),
         "/preview/timer.js" => ("text/javascript", include_bytes!("../preview/timer.js")),
@@ -77,7 +84,6 @@ pub fn alert(message: &str) {
     }
     let text: Vec<_> = message.encode_utf16().chain([0]).collect();
     let title: Vec<_> = "Bullet Journal\0".encode_utf16().collect();
-    // Both UTF-16 buffers live for the entire synchronous Windows call.
     unsafe {
         MessageBoxW(0, text.as_ptr(), title.as_ptr(), 0x30);
     }

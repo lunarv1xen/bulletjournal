@@ -11,14 +11,19 @@ function flatFace(i){
     ${left}<g transform="translate(44 0) scale(-1 1)">${left}</g><path d="${mouth}" fill="${[0,5,10].includes(i)?'#805064':'none'}"/>
     ${i===11||i===7?`<path fill="#78b8ef" stroke="none" transform="translate(${i===11?32:38} ${i===11?21:6})" d="M0 0Q-7 10 0 10Q7 10 0 0"/>`:''}</svg>`
 }
-const feelings=['Восторг','Радость','Нежность','Спокойствие','Нейтрально','Усталость','Грусть','Тревога','Раздражение','Злость','Страх','Обида'].map((name,i)=>[flatFace(i),name])
-const quality=['Плохо','Так себе','Обычно','Хорошо','Отлично']
+const feelings=[L.feelings1,L.feelings2,L.feelings3,L.feelings4,L.feelings5,L.feelings6,L.feelings7,L.feelings8,L.feelings9,L.feelings10,L.feelings11,L.feelings12].map((name,i)=>[flatFace(i),name])
+const quality=[L.feelings13,L.feelings14,L.feelings15,L.feelings16,L.feelings17]
 let period=0,locked=false
 const pinMatches=(()=>{
   let pin=''
   return (value,set=false)=>{if(set)pin=value;return value===pin}
 })()
-const reasons=['Работа','Отношения','Семья','Друзья','Учёба','Хобби','Спорт','Прогулка','Здоровье','Сон','Отдых','Погода']
+const reasonNames=new Map(Array.from({length:12},(_,i)=>{
+  const key=`feelings${18+i}`
+  return [base[key],L[key]]
+}))
+const reasonName=id=>reasonNames.get(id)??id
+const reasons=[...reasonNames.keys()]
 const diary=new Map()
 const diaryKey=d=>key('day',d)
 const presetCount=reasons.length
@@ -54,11 +59,11 @@ function diaryError(message){
 }
 function seedDiary(){
   const examples=[
-    [1,3,'Прогулка','Отдых','После дождя вышло солнце. Прошла домой через парк и впервые за неделю никуда не спешила.'],
-    [5,7,'Работа','Сон','Перед встречей долго не могла уснуть. Вечером решила отложить телефон пораньше.'],
-    [2,1,'Отношения','Хобби','Вместе приготовили ужин и достали старые фотографии.'],
-    [0,1,'Друзья','Спорт','Наконец-то научилась держать равновесие на коньках!'],
-    [3,2,'Семья','Отдых','Утром пили чай и болтали на кухне.']
+    [1,3,base.feelings25,base.feelings28,L.feelings30],
+    [5,7,base.feelings18,base.feelings27,L.feelings31],
+    [2,1,base.feelings19,base.feelings23,L.feelings32],
+    [0,1,base.feelings21,base.feelings24,L.feelings33],
+    [3,2,base.feelings20,base.feelings28,L.feelings34]
   ]
   examples.forEach(([a,b,x,y,note],i)=>{
     const date=plusDays(today,-i-1)
@@ -73,16 +78,16 @@ function selectDay(d){
 }
 function pinForm(){
   const setup=!locked
-  modal(setup?'Закрыть дневник':'Открыть дневник',`<form>
-    <p>${desktop?(setup?'Запомни код. Он понадобится и после перезапуска. Восстановить код нельзя. Дневник привязан к твоему профилю Windows.':'Введи четыре цифры, чтобы увидеть записи и статистику.'):'В превью это блокировка экрана без шифрования. Используй тестовый код. Обновление страницы удалит код и записи.'}</p>
-    <label>${setup?'Придумай PIN-код':'PIN-код'}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" required maxlength="4" autocomplete="off" placeholder="4 цифры"></label>
-    ${setup?'<label>Повтори код<input id="confirmPin" type="password" inputmode="numeric" maxlength="4" required autocomplete="off"></label>':''}
-    <button class="primary">${setup?'Закрыть дневник':'Открыть'}</button></form>`)
+  modal(setup?L.feelings35:L.feelings36,`<form>
+    <p>${desktop?(setup?L.feelings37:L.feelings38):L.feelings39}</p>
+    <label>${setup?L.feelings40:L.feelings41}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" required maxlength="4" autocomplete="off" placeholder="${L.feelings42}"></label>
+    ${setup?`<label>${L.feelings43}<input id="confirmPin" type="password" inputmode="numeric" maxlength="4" required autocomplete="off"></label>`:''}
+    <button class="primary">${setup?L.feelings35:L.feelings44}</button></form>`)
   $('#pin').focus()
   onSave(()=>{
     const code=$('#pin').value
     if(setup?code!==$('#confirmPin').value:!desktop&&!pinMatches(code)){
-      $('#error').textContent=setup?'Коды не совпадают':'Неверный код'
+      $('#error').textContent=setup?L.feelings45:L.feelings46
       return
     }
     if(desktop){
@@ -102,31 +107,31 @@ function showSummary(){
   const entries=days.map(d=>diary.get(diaryKey(d))).filter(Boolean)
   function average(field){
     const values=entries.map(e=>e[field]).filter(Number.isFinite)
-    return values.length?(values.reduce((a,b)=>a+b)/values.length).toLocaleString('ru-RU',{maximumFractionDigits:1}):'—'
+    return values.length?(values.reduce((a,b)=>a+b)/values.length).toLocaleString(L.locale,{maximumFractionDigits:1}):'—'
   }
   const ranked=feelings.map(([face,name],i)=>{
     const related=entries.filter(e=>e.emotions.includes(i))
     const counts=new Map()
     for(const e of related)for(const r of e.causes)counts.set(r,(counts.get(r)||0)+1)
-    const tags=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>`${escapeText(r)} · ${n}`).join('　')
+    const tags=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>`${escapeText(reasonName(r))} · ${n}`).join('　')
     return {face,name,tags,n:related.length}
   }).filter(r=>r.n).sort((a,b)=>b.n-a.n)
   $('#diaryBody').innerHTML=`<section class="sheet overview">
     <div class="row"><h2>${shortDate(days[0])} — ${shortDate(today)}</h2>
-      <div class="range">${[7,30].map(n=>`<button aria-pressed="${period===n}">${n} дней</button>`).join('')}</div>
+      <div class="range">${[7,30].map(n=>`<button aria-pressed="${period===n}">${n} ${L.feelings47}</button>`).join('')}</div>
     </div>
-    <div class="metrics">${[['Дни с записями',entries.length+' / '+period],['Энергия',average('energy')+' / 10'],['Сон',average('hours')+' ч'],['Качество сна',average('quality')+' / 5']].map(([label,v])=>`<div>${label}<strong>${v}</strong></div>`).join('')}</div>
-    <h3>Настроение и энергия по дням</h3>
+    <div class="metrics">${[[L.feelings48,entries.length+' / '+period],[L.feelings49,average('energy')+' / 10'],[L.feelings27,average('hours')+L.feelings50],[L.feelings51,average('quality')+' / 5']].map(([label,v])=>`<div>${label}<strong>${v}</strong></div>`).join('')}</div>
+    <h3>${L.feelings52}</h3>
     <div class="timeline">${days.map(d=>{
       const e=diary.get(diaryKey(d))
       const face=feelings[e?.emotions[0]]
-      const description=`${shortDate(d)} · ${face?.[1]||'Нет отметки настроения'} · Энергия: ${e?.energy??'—'}`
+      const description=`${shortDate(d)} · ${face?.[1]||L.feelings53} ${L.feelings54} ${e?.energy??'—'}`
       return `<button aria-label="${description}" title="${description}">${face?.[0]??'<span>—</span>'}<i style="height:${(e?.energy||0)*6}px"></i>${d.getDate()}</button>`
     }).join('')}</div>
-    <p class="hint">Смайлик показывает первую эмоцию, столбик — энергию. Нажми на день, чтобы открыть запись.</p>
-    <h3>Частые эмоции и причины, отмеченные вместе с ними</h3>
-    ${ranked.map(r=>`<div class="trend">${r.face}<strong>${r.name}</strong><progress value="${r.n}" max="${entries.length}"></progress><b>${r.n}</b><span>${r.tags||'Без причин'}</span></div>`).join('')||'<p class="hint">За этот период нет отмеченных эмоций.</p>'}
-    <p class="hint">Учитываются все выбранные эмоции. Средние значения рассчитаны только по заполненным полям.</p>
+    <p class="hint">${L.feelings55}</p>
+    <h3>${L.feelings56}</h3>
+    ${ranked.map(r=>`<div class="trend">${r.face}<strong>${r.name}</strong><progress value="${r.n}" max="${entries.length}"></progress><b>${r.n}</b><span>${r.tags||L.feelings57}</span></div>`).join('')||`<p class="hint">${L.feelings58}</p>`}
+    <p class="hint">${L.feelings59}</p>
   </section>`
   document.querySelectorAll('.range button').forEach((b,i)=>b.onclick=()=>{period=i?30:7;showSummary()})
   document.querySelectorAll('.timeline button').forEach((b,i)=>b.onclick=()=>selectDay(days[i]))
@@ -134,11 +139,11 @@ function showSummary(){
 function renderDiary(date){
   $('#dates').hidden=locked||!!period
   if(locked){
-    $('#content').innerHTML=`<section class="sheet sealed">${icon('padlock')}<h2>Дневник закрыт</h2><p>Записи, календарь и статистика скрыты.</p><button id="unlock" class="primary">Ввести PIN-код</button></section>`
+    $('#content').innerHTML=`<section class="sheet sealed">${icon('padlock')}<h2>${L.feelings60}</h2><p>${L.feelings61}</p><button id="unlock" class="primary">${L.feelings62}</button></section>`
     $('#unlock').onclick=pinForm
     return
   }
-  const toolbar=`<div class="diary-tools"><div><button id="writeDay" aria-pressed="${!period}">Дневник</button><button id="summary" aria-pressed="${!!period}">${icon('bars')} Статистика</button></div><button id="lock">${icon('padlock')} Закрыть дневник</button></div>`
+  const toolbar=`<div class="diary-tools"><div><button id="writeDay" aria-pressed="${!period}">${L.feelings63}</button><button id="summary" aria-pressed="${!!period}">${icon('bars')} ${L.feelings64}</button></div><button id="lock">${icon('padlock')} ${L.feelings35}</button></div>`
   $('#content').innerHTML=toolbar+'<div id="diaryBody"></div>'
   $('#writeDay').onclick=()=>{period=0;render()}
   $('#summary').onclick=()=>{period=7;render()}
@@ -156,56 +161,56 @@ function renderDiary(date){
   $('#next').disabled=date>=today
   $('#diaryBody').innerHTML=`
     <section class="sheet">
-      <h2>Как ты себя чувствуешь?</h2>
-      <p class="hint">Можно выбрать несколько эмоций. Первая появится в календаре.</p>
+      <h2>${L.feelings65}</h2>
+      <p class="hint">${L.feelings66}</p>
       <div class="emotions">${feelings.map(([face,name],i)=>`<button data-emotion="${i}" aria-pressed="${entry.emotions.includes(i)}"><span aria-hidden="true">${face}</span>${name}</button>`).join('')}</div>
-      <h3>Что повлияло на настроение?</h3>
-      <div class="causes">${reasons.map(r=>`<button aria-pressed="${entry.causes.includes(r)}">${escapeText(r)}</button>`).join('')}<button id="customCause">+ Своя причина</button></div>
-      <h3><label for="thoughts">Запись в дневнике</label></h3>
-      <textarea id="thoughts" rows="4" placeholder="Что запомнилось за день? О чём хочется рассказать?">${escapeText(entry.note)}</textarea>
-      <h3><label for="thanks">Что хорошего произошло сегодня?</label></h3>
-      <textarea id="thanks" rows="2" placeholder="Даже маленькая радость заслуживает места в дневнике">${escapeText(entry.thanks||'')}</textarea>
-      <div class="row"><small id="recorded" role="status"></small><button id="erase" class="danger">Удалить запись</button></div>
+      <h3>${L.feelings67}</h3>
+      <div class="causes">${reasons.map((r,i)=>`<button data-reason="${i}" aria-pressed="${entry.causes.includes(r)}">${escapeText(reasonName(r))}</button>`).join('')}<button id="customCause">${L.feelings68}</button></div>
+      <h3><label for="thoughts">${L.feelings69}</label></h3>
+      <textarea id="thoughts" rows="4" placeholder="${L.feelings70}">${escapeText(entry.note)}</textarea>
+      <h3><label for="thanks">${L.feelings71}</label></h3>
+      <textarea id="thanks" rows="2" placeholder="${L.feelings72}">${escapeText(entry.thanks||'')}</textarea>
+      <div class="row"><small id="recorded" role="status"></small><button id="erase" class="danger">${L.feelings73}</button></div>
     </section>
     <div class="diary-side">
       <div id="support"></div>
       <section class="sheet wellbeing">
-        <div class="row"><h2>Энергия</h2><b id="score"></b></div>
-        <div class="scale">${Array.from({length:10},(_,i)=>`<button aria-label="Энергия: ${i+1} из 10" aria-pressed="${entry.energy===i+1}">${i+1}</button>`).join('')}</div>
-        <div class="row"><h2><label for="hours">Сон</label></h2><label><input id="hours" type="number" step="0.5" min="0" max="24" placeholder="—" value="${entry.hours??''}"> ч</label></div>
-        <div class="quality">${quality.map((q,i)=>`<button aria-label="Сон: ${q}" title="${q}" aria-pressed="${entry.quality===i+1}">${icon('star')}</button>`).join('')}<span></span></div>
+        <div class="row"><h2>${L.feelings49}</h2><b id="score"></b></div>
+        <div class="scale">${Array.from({length:10},(_,i)=>`<button aria-label="${L.feelings74} ${i+1} ${L.feelings75}" aria-pressed="${entry.energy===i+1}">${i+1}</button>`).join('')}</div>
+        <div class="row"><h2><label for="hours">${L.feelings27}</label></h2><label><input id="hours" type="number" step="0.5" min="0" max="24" placeholder="—" value="${entry.hours??''}"> ${L.feelings76}</label></div>
+        <div class="quality">${quality.map((q,i)=>`<button aria-label="${L.feelings77} ${q}" title="${q}" aria-pressed="${entry.quality===i+1}">${icon('star')}</button>`).join('')}<span></span></div>
       </section>
       <section class="sheet">
-        <div class="row"><button id="backMonth" aria-label="Предыдущий месяц">${icon('left')}</button>
+        <div class="row"><button id="backMonth" aria-label="${L.feelings78}">${icon('left')}</button>
         <h2>${upper(label(date,{month:'long',year:'numeric'}))}</h2>
-        <button id="forwardMonth" aria-label="Следующий месяц" ${month===today.getMonth()&&year===today.getFullYear()?'disabled':''}>${icon('right')}</button></div>
+        <button id="forwardMonth" aria-label="${L.feelings79}" ${month===today.getMonth()&&year===today.getFullYear()?'disabled':''}>${icon('right')}</button></div>
         <div class="calendar"></div>
-        <button id="now">К сегодняшнему дню</button>
+        <button id="now">${L.feelings80}</button>
       </section>
-      <section class="sheet"><h2>Мои записи</h2>
-        <input id="findEntry" type="search" aria-label="Поиск по записям" placeholder="Поиск по тексту, эмоции, причине">
+      <section class="sheet"><h2>${L.feelings81}</h2>
+        <input id="findEntry" type="search" aria-label="${L.feelings82}" placeholder="${L.feelings83}">
         <div id="results"></div>
       </section>
-      <p class="hint">${desktop?'Дневник хранится в твоём профиле Windows.':'Превью · Записи исчезнут при обновлении страницы.'}</p>
+      <p class="hint">${desktop?L.feelings84:L.feelings85}</p>
     </div>`
   const calendar=()=>{
-    $('.calendar').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<b>${d}</b>`).join('')+
+    $('.calendar').innerHTML=[L.feelings86,L.feelings87,L.feelings88,L.feelings89,L.feelings90,L.feelings91,L.feelings92].map(d=>`<b>${d}</b>`).join('')+
       Array.from({length:days},(_,i)=>{
         const d=plusDays(first,i)
         const item=diary.get(diaryKey(d))
         const face=feelings[item?.emotions[0]]
-        return `<button aria-label="${shortDate(d)}${face?', '+face[1]:item?', запись':''}" ${i?'':`style="grid-column:${(first.getDay()+6)%7+1}"`} ${d>today?'disabled':''} aria-pressed="${i+1===date.getDate()}">${face?`<span>${face[0]}</span>`:i+1}${item?`<small>${face?i+1:'•'}</small>`:''}</button>`
+        return `<button aria-label="${shortDate(d)}${face?', '+face[1]:item?L.feelings93:''}" ${i?'':`style="grid-column:${(first.getDay()+6)%7+1}"`} ${d>today?'disabled':''} aria-pressed="${i+1===date.getDate()}">${face?`<span>${face[0]}</span>`:i+1}${item?`<small>${face?i+1:'•'}</small>`:''}</button>`
       }).join('')
     document.querySelectorAll('.calendar button').forEach((b,i)=>b.onclick=()=>selectDay(plusDays(first,i)))
   }
   const results=()=>{
     const query=$('#findEntry').value.trim().toLowerCase()
     const matches=[...diary.values()].sort((a,b)=>b.date-a.date).filter(e=>
-      [e.note,e.thanks,...e.causes,...e.emotions.map(i=>feelings[i][1])].join(' ').toLowerCase().includes(query))
-    $('#results').innerHTML=matches.map(e=>`<button><span>${feelings[e.emotions[0]]?.[0]??icon('smile')}</span><div><b>${shortDate(e.date)}</b><small>${escapeText(e.note.trim()||e.thanks?.trim()||e.causes.join(', ')||e.emotions.map(i=>feelings[i][1]).join(', ')||'Сон и энергия')}</small></div></button>`).join('')||'<p class="hint">Записей не найдено</p>'
+      [e.note,e.thanks,...e.causes.map(reasonName),...e.emotions.map(i=>feelings[i][1])].join(' ').toLowerCase().includes(query))
+    $('#results').innerHTML=matches.map(e=>`<button><span>${feelings[e.emotions[0]]?.[0]??icon('smile')}</span><div><b>${shortDate(e.date)}</b><small>${escapeText(e.note.trim()||e.thanks?.trim()||e.causes.map(reasonName).join(', ')||e.emotions.map(i=>feelings[i][1]).join(', ')||L.feelings94)}</small></div></button>`).join('')||`<p class="hint">${L.feelings95}</p>`
     document.querySelectorAll('#results button').forEach((b,i)=>b.onclick=()=>selectDay(matches[i].date))
     $('#erase').hidden=!diary.has(id)
-    $('#recorded').textContent=desktop?'Автосохранение включено':diary.has(id)?'✓ Сохранено в превью':'Изменения сохраняются в превью'
+    $('#recorded').textContent=desktop?L.feelings96:diary.has(id)?L.feelings97:L.feelings98
   }
   function update(){
     if(entry.note.trim()||entry.thanks?.trim()||entry.causes.length||entry.emotions.length||entry.energy||entry.quality||entry.hours!=null) diary.set(id,entry)
@@ -215,10 +220,10 @@ function renderDiary(date){
     results()
   }
   function support(){
-    const lines=['Вот это да! Расскажешь, что тебя так вдохновило?','Как приятно радоваться вместе с тобой!','Хочу запомнить эту минутку тепла.','Давай немного посидим в тишине.','Обычные дни тоже важны. Я рядом.','Можно сделать паузу. Я побуду рядом.','Мне жаль, что тебе грустно. Давай посидим вместе.','Если хочется, давай медленно выдохнем вместе.','Можно отойти на минутку и перевести дух.','Злиться можно. Я послушаю, если захочешь рассказать.','Я с тобой. Хочешь рассказать, что напугало?','Похоже, это задело тебя. Я готов слушать.']
+    const lines=[L.feelings99,L.feelings100,L.feelings101,L.feelings102,L.feelings103,L.feelings104,L.feelings105,L.feelings106,L.feelings107,L.feelings108,L.feelings109,L.feelings110]
     const index=entry.emotions.find(i=>i>=5)??entry.emotions[0]
-    const hello={moti:'Мур-р…',fini:'Ушки на макушке!',ponchik:'Пых-пых…'}[active.id]
-    $('#support').innerHTML=`${portrait(active,index==null||index>=5?'sleep':'happy')}<div><b>${active.name} ${icon('heart')}</b><p role="status">${index==null?hello+' Как прошёл день?':lines[index]}</p></div>`
+    const hello={moti:L.feelings111,fini:L.feelings112,ponchik:L.feelings113}[active.id]
+    $('#support').innerHTML=`${portrait(active,index==null||index>=5?'sleep':'happy')}<div><b>${active.name} ${icon('heart')}</b><p role="status">${index==null?hello+L.feelings114:lines[index]}</p></div>`
   }
   function scores(){
     $('#score').textContent=entry.energy?`${entry.energy} / 10`:'— / 10'
@@ -230,7 +235,7 @@ function renderDiary(date){
       b.classList.toggle('lit',i<entry.quality)
       b.setAttribute('aria-pressed',String(i+1===entry.quality))
     })
-    $('.quality span').textContent=quality[entry.quality-1]||'Качество сна'
+    $('.quality span').textContent=quality[entry.quality-1]||L.feelings51
   }
   for(const [selector,field] of [['.scale','energy'],['.quality','quality']]){
     document.querySelectorAll(selector+' button').forEach((b,i)=>b.onclick=()=>{
@@ -245,14 +250,14 @@ function renderDiary(date){
     update()
   }
   $('#hours').onchange=e=>{
-    if(!e.target.validity.valid){e.target.value=entry.hours??'';notify('Укажи от 0 до 24 часов с шагом в полчаса')}
+    if(!e.target.validity.valid){e.target.value=entry.hours??'';notify(L.feelings115)}
   }
   $('#customCause').onclick=()=>{
-    modal('Своя причина',`<form><label>Название<input id="reason" maxlength="32" required placeholder="Например, музыка"></label><button class="primary">Добавить</button></form>`)
+    modal(L.feelings116,`<form><label>${L.feelings117}<input id="reason" maxlength="32" required placeholder="${L.feelings118}"></label><button class="primary">${L.feelings119}</button></form>`)
     onSave(()=>{
       const name=$('#reason').value.trim()
-      if(!name||reasons.some(r=>r.toLowerCase()===name.toLowerCase())){
-        $('#error').textContent=name?'Такая причина уже есть':'Введи название'
+      if(!name||reasons.some(r=>[r,reasonName(r)].some(v=>v.toLowerCase()===name.toLowerCase()))){
+        $('#error').textContent=name?L.feelings120:L.feelings121
         return
       }
       reasons.push(name)
@@ -266,7 +271,7 @@ function renderDiary(date){
   for(const b of document.querySelectorAll('.emotions button,.causes button[aria-pressed]')) b.onclick=()=>{
     const emotion=b.hasAttribute('data-emotion')
     const list=emotion?entry.emotions:entry.causes
-    const val=emotion?Number(b.dataset.emotion):b.textContent
+    const val=emotion?Number(b.dataset.emotion):reasons[b.dataset.reason]
     if(list.includes(val)) list.splice(list.indexOf(val),1)
     else list.push(val)
     b.setAttribute('aria-pressed',String(list.includes(val)))
@@ -280,7 +285,7 @@ function renderDiary(date){
   $('#forwardMonth').onclick=()=>selectDay(new Date(year,month+1,1,12))
   $('#now').onclick=()=>selectDay(today)
   $('#erase').onclick=()=>{
-    modal('Удалить запись?',`<div class="stack"><p>Запись за ${shortDate(date)}, эмоции и причины будут удалены.</p><div class="actions"><button id="cancel">Отмена</button><button id="deleteEntry" class="primary">Удалить</button></div></div>`)
+    modal(L.feelings122,`<div class="stack"><p>${L.feelingsDelete.replace('{date}',shortDate(date))}</p><div class="actions"><button id="cancel">${L.feelings125}</button><button id="deleteEntry" class="primary">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick=()=>dialog.close()
     $('#deleteEntry').onclick=()=>{diary.delete(id);saveDiary();dialog.close();render()}
   }

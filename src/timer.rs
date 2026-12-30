@@ -56,7 +56,6 @@ impl Timer {
             self.remaining = end - now;
         } else if self.phase == Phase::Focus {
             self.completed += 1;
-            // A sleeping PC can wake up halfway through the break.
             self.start_break(end, self.completed == 4);
             self.tick(now);
         } else {
