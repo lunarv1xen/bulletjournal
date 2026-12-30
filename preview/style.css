@@ -118,6 +118,9 @@ input.duration:not([type=radio]){width:84px;margin:0}
 #error:empty{display:none}
 #toast{position:fixed;z-index:5;bottom:20px;left:50%;transform:translateX(-50%);border-radius:20px;background:#352a51;color:white;padding:11px 22px;pointer-events:none}
 #toast:empty{display:none}
+#update-notice{position:fixed;bottom:18px;right:18px;z-index:4;display:flex;background:var(--purple);color:white;max-width:90vw;border-radius:16px;box-shadow:0 6px 24px #352a5130}
+#update-notice button{color:inherit;padding:12px;font-weight:750}
+#update-notice button:last-child{font-size:21px}
 dialog:has(#reminders){width:min(510px,94vw);max-height:90vh}
 #reminders label{display:flex;gap:10px;align-items:center;cursor:pointer;justify-content:start}
 #reminders input[type=checkbox]{width:19px;height:19px;flex:none;margin:0;accent-color:var(--purple)}

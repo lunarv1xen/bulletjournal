@@ -1,0 +1,79 @@
+use crate::{Command, lang::text};
+use std::{
+    env, io,
+    os::windows::process::CommandExt,
+    path::Path,
+    process::{self, Stdio},
+};
+use tao::event_loop::EventLoopProxy;
+
+fn helper(dir: &Path, mode: &str) -> io::Result<process::Command> {
+    let system =
+        std::path::PathBuf::from(env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?)
+            .join("System32");
+    let mut cmd = process::Command::new(system.join(r"WindowsPowerShell\v1.0\powershell.exe"));
+    cmd.current_dir(system)
+        .creation_flags(0x08000000)
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("update.ps1"),
+        ])
+        .env("BJ_MODE", mode)
+        .env("BJ_CURRENT", env!("CARGO_PKG_VERSION"))
+        .env("BJ_PUBLIC", include_str!("release-key.xml").trim())
+        .env("BJ_CACHE", dir.join("Updates"))
+        .stdin(Stdio::null());
+    Ok(cmd)
+}
+
+pub fn check(dir: &Path, proxy: EventLoopProxy<Command>) {
+    let dir = dir.to_owned();
+    std::thread::spawn(move || {
+        let result = helper(&dir, "check")
+            .and_then(|mut cmd| cmd.output())
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .filter(|s| {
+                s == "current"
+                    || (s.split('.').count() == 3 && s.split('.').all(|n| n.parse::<u32>().is_ok()))
+            });
+        let _ = proxy.send_event(Command::Checked(result));
+    });
+}
+
+pub fn install(dir: &Path, version: &str) -> io::Result<()> {
+    helper(dir, "install")?
+        .env("BJ_SELECTED", version)
+        .env("BJ_EXE", env::current_exe()?)
+        .env("BJ_PARENT", process::id().to_string())
+        .env("BJ_ERROR", text("updateFailed"))
+        .spawn()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_signature_is_rejected_before_download() {
+        let script=include_str!("update.ps1").replace(
+            "$client.GetStringAsync($root+'/latest/download/update.json').GetAwaiter().GetResult()",
+            r#"'{"version":"9.9.9","sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","signature":"AAAA"}'"#
+        ).replace("if (!$install) { exit 1 }","if (!$install) { Write-Output $_.Exception.Message; exit 1 }");
+        let cmd = helper(Path::new("."), "check").unwrap();
+        let result = process::Command::new(cmd.get_program())
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .env("BJ_CACHE", env::temp_dir())
+            .env("BJ_PUBLIC", include_str!("release-key.xml"))
+            .env("BJ_CURRENT", env!("CARGO_PKG_VERSION"))
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert_eq!(String::from_utf8_lossy(&result.stdout).trim(), "Signature");
+    }
+}

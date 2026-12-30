@@ -9,6 +9,7 @@ mod rules;
 mod timer;
 mod tray;
 mod ui;
+mod update;
 use journal::Journal;
 use rules::Period;
 use serde::Deserialize;
@@ -30,6 +31,10 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "camelCase")]
 enum Command {
+    CheckUpdate,
+    InstallUpdate,
+    #[serde(skip)]
+    Checked(Option<String>),
     #[serde(skip)]
     Show,
     #[serde(skip)]
@@ -102,6 +107,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     let events = EventLoopBuilder::<Command>::with_user_event().build();
     let proxy = events.create_proxy();
+    let update_proxy = proxy.clone();
     let icon = Icon::from_resource(1, None).ok();
     let mut builder = WindowBuilder::new()
         .with_visible(!background)
@@ -135,6 +141,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .transpose()
         .map_err(|_| text("decrypt"))?;
     let init = json!({
+        "version":env!("CARGO_PKG_VERSION"),
         "entries":entries,
         "data":journal.data,
         "prices":journal::PRICES,
@@ -171,6 +178,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build(&window)?;
     let clock = Instant::now();
     let mut wake = clock;
+    let mut next_update = clock + Duration::from_secs(6 * 3600);
+    let mut checking = false;
+    let mut available = None;
     let mut check = clock;
     events.run(move |event, _, flow| {
         let _keep_alive = (&lock, &window, &context);
@@ -179,6 +189,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut timer_changed = false;
         let mut date = None;
         match event {
+            Event::UserEvent(Command::CheckUpdate) if !checking && available.is_none() => {
+                next_update = Instant::now();
+            }
+            Event::UserEvent(Command::Checked(result)) => {
+                checking = false;
+                let state = result.as_deref().unwrap_or("failed");
+                let _ = web.evaluate_script(&format!("window.updateStatus?.({})", json!(state)));
+                available = result.filter(|s| s != "current");
+            }
+            Event::UserEvent(Command::InstallUpdate) if available.is_none() => return,
             Event::UserEvent(Command::Show) => {
                 window.set_visible(true);
                 window.set_minimized(false);
@@ -259,7 +279,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 event: WindowEvent::CloseRequested,
                 ..
             }
-            | Event::UserEvent(Command::Quit) => {
+            | Event::UserEvent(Command::Quit | Command::InstallUpdate) => {
                 if journal.timer.running() {
                     journal.timer.toggle(time);
                     let state = json!({"timer":journal.timer,"running":false});
@@ -268,6 +288,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Err(e) = journal.save(&path) {
                     ui::alert(&format!("{}\n{e}", text("save")));
                     *flow = ControlFlow::Wait;
+                    return;
+                }
+                if matches!(event, Event::UserEvent(Command::InstallUpdate))
+                    && let Some(version) = &available
+                    && update::install(&dir, version).is_err()
+                {
+                    ui::alert(text("updateFailed"));
                     return;
                 }
                 if in_tray {
@@ -375,12 +402,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             check = Instant::now() + Duration::from_secs(10);
             let _ = web.evaluate_script("window.checkReminders?.()");
         }
-        *flow = match (journal.timer.running(), reminders) {
-            (true, true) => ControlFlow::WaitUntil(wake.min(check)),
-            (true, false) => ControlFlow::WaitUntil(wake),
-            (false, true) => ControlFlow::WaitUntil(check),
-            _ => ControlFlow::Wait,
-        };
+        if !checking && available.is_none() && Instant::now() >= next_update {
+            checking = true;
+            next_update = Instant::now() + Duration::from_secs(6 * 3600);
+            let _ = web.evaluate_script("window.updateStatus?.('checking')");
+            update::check(&dir, update_proxy.clone());
+        }
+        *flow = [
+            (!checking && available.is_none()).then_some(next_update),
+            reminders.then_some(check),
+            journal.timer.running().then_some(wake),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
     })
 }
 

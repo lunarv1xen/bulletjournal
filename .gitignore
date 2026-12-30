@@ -1,5 +1,6 @@
 /target/
 /preview/messages.js
+*.dpapi
 *.exe
 *.dll
 *.zip
