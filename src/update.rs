@@ -45,6 +45,20 @@ pub fn check(dir: &Path, proxy: EventLoopProxy<Command>) {
     });
 }
 
+pub fn ready() {
+    if let Some(token) =
+        env::args().find_map(|s| s.strip_prefix("--update-ready=").map(str::to_owned))
+        && token.len() == 32
+        && token.bytes().all(|c| c.is_ascii_hexdigit())
+        && let Ok(exe) = env::current_exe()
+    {
+        let _ = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(exe.with_file_name(token).join("ready"));
+    }
+}
+
 pub fn install(dir: &Path, version: &str) -> io::Result<()> {
     helper(dir, "install")?
         .env("BJ_SELECTED", version)
@@ -62,7 +76,7 @@ mod tests {
     #[test]
     fn invalid_signature_is_rejected_before_download() {
         let script=include_str!("update.ps1").replace(
-            "$client.GetStringAsync($root+'/latest/download/update.json').GetAwaiter().GetResult()",
+            "$client.GetStringAsync($url).GetAwaiter().GetResult()",
             r#"'{"version":"9.9.9","sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","signature":"AAAA"}'"#
         ).replace("if (!$install) { exit 1 }","if (!$install) { Write-Output $_.Exception.Message; exit 1 }");
         let cmd = helper(Path::new("."), "check").unwrap();

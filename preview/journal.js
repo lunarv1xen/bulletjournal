@@ -158,10 +158,13 @@ function renderList(items) {
   document.querySelectorAll('.task').forEach((row,i)=>{
     const task = items[i]
     row.querySelector('.toggle').onclick = e => {
+      const before=stats.balance
       task.done = !task.done
       save()
-      notify(`${task.done ? '+' : '−'}${reward(task)} ${L.shop118}`)
       render()
+      const paid=reward(task)-(stats.balance-before)
+      notify(task.done && paid>0 ? L.debtPaid.replace('{paid}',paid).replace('{received}',stats.balance-before)
+        :`${task.done ? '+' : '−'}${reward(task)} ${L.shop118}`)
       if (e.detail === 0) document.querySelectorAll('.toggle')[i].focus()
     }
     row.querySelector('.task-name').onclick = row.querySelector('.more').onclick = () => taskForm(task)

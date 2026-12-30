@@ -11,10 +11,13 @@ test('download, defer, then install only on explicit confirmation',()=>{
   const dialog={open:false,close(){this.open=false}}
   const context={
     L:require('../lang/ru-ru.json'),desktop:{version:'1.4.0'},dialog,
+    checkReminders(){},updateTimer(){},
     send:cmd=>commands.push(cmd),$:id=>elements[id],
     modal(){dialog.open=true;elements['#update-panel']={}}
   }
+  elements['#content']={childElementCount:1}
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'updates.js'),'utf8'),context)
+  assert.equal(commands.shift(),'ready')
   assert.deepEqual(commands,['checkUpdate'])
   context.updateStatus('failed')
   assert.equal(notice.hidden,true)

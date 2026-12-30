@@ -14,7 +14,8 @@ try {
         $client.Timeout=[TimeSpan]::FromSeconds(120)
         $client.MaxResponseContentBufferSize=104857600
         $client.DefaultRequestHeaders.UserAgent.ParseAdd('BulletJournal/'+$env:BJ_CURRENT)
-        $json=$client.GetStringAsync($root+'/latest/download/update.json').GetAwaiter().GetResult()
+        $url=$root+'/latest/download/update.json?check='+[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $json=$client.GetStringAsync($url).GetAwaiter().GetResult()
     } else {
         $json=[IO.File]::ReadAllText($manifest)
     }
@@ -55,7 +56,8 @@ try {
     }
     Add-Type -AssemblyName System.IO.Compression
     $folder=[IO.Path]::GetDirectoryName($env:BJ_EXE)
-    $stage=Join-Path $folder ([Guid]::NewGuid().ToString())
+    $token=[Guid]::NewGuid().ToString('N')
+    $stage=Join-Path $folder $token
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $zip=[IO.Compression.ZipArchive]::new([IO.MemoryStream]::new($bytes))
     $names=@('WebView2Loader.dll','THIRD-PARTY-NOTICES.txt','Bullet Journal.exe')
@@ -80,7 +82,12 @@ try {
         else { [IO.File]::Move($source,$target) }
         $done+=@{target=$target;backup=$backup}
     }
-    Start-Process -FilePath $env:BJ_EXE -WorkingDirectory $folder
+    $child=Start-Process -FilePath $env:BJ_EXE -WorkingDirectory $folder -ArgumentList "--update-ready=$token" -PassThru
+    $ready=Join-Path $stage 'ready'
+    while (![IO.File]::Exists($ready)) {
+        if ($child.WaitForExit(200)) { throw 'Startup failed' }
+    }
+    if ($child.WaitForExit(1000) -and $child.ExitCode -ne 0) { throw 'Startup failed' }
     Remove-Item -LiteralPath $archive,$manifest -Force -ErrorAction SilentlyContinue
 } catch {
     if (!$install) { exit 1 }

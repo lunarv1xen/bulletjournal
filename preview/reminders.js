@@ -1,5 +1,8 @@
 function due(item,now,last){
-  return item.enabled && last!==now.toDateString() && item.time===now.toTimeString().slice(0,5)
+  const [hours,minutes]=item.time.split(':').map(Number)
+  const late=(now.getHours()-hours)*60+now.getMinutes()-minutes
+  const date=now.toDateString()
+  return item.enabled && last!==date && last!==date+' '+item.time && late>=0 && late<=30
     && (!item.day || item.day===now.getDate())
     && (!item.days || item.days.includes(now.getDay()||7))
 }
@@ -93,8 +96,13 @@ else {
         $('.reminder-save span').textContent=L.unlockHint
         return
       }
-      try{localStorage.setItem('reminders',JSON.stringify(next))}
-      catch{ $('.reminder-save span').textContent=L.invalid;return }
+      for(const id of Object.keys(next)){
+        if(sent[id]===new Date().toDateString() && schedule[id]?.time)sent[id]+=' '+schedule[id].time
+      }
+      try{
+        localStorage.setItem('remindersSent',JSON.stringify(sent))
+        localStorage.setItem('reminders',JSON.stringify(next))
+      }catch{ $('.reminder-save span').textContent=L.invalid;return }
       schedule=next
       dialog.close()
       if(desktop)send('background',{enabled:activeSchedule(),changed:true,mood:next.mood.enabled})
@@ -111,12 +119,12 @@ else {
         rated:weeklyRatings.has(key('week',now)),
         habits:habits.map(h=>h.days.has(date)),entry:diary.get(date)
       })
+      sent[id]=now.toDateString()+' '+schedule[id].time
+      localStorage.setItem('remindersSent',JSON.stringify(sent))
       if(!result)continue
       if(action==='mood' && locked && desktop){
         locked_date=date
       }else messages.push(L[result===true?id:result])
-      sent[id]=now.toDateString()
-      localStorage.setItem('remindersSent',JSON.stringify(sent))
     }
     if(messages.length)notify(messages.join(' · '))
     if(desktop && (messages.length||locked_date))send('remind',{messages,locked_date,silent:!!schedule.silent})

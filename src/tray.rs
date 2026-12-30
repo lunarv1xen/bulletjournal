@@ -33,6 +33,21 @@ pub fn startup(enabled: bool) -> bool {
             return false;
         };
         let command = wide(&format!("\"{}\" --background", path.display()));
+        let mut current = [0u16; 260];
+        let mut size = size_of_val(&current) as u32;
+        if RegGetValueW(
+            HKEY_CURRENT_USER,
+            key,
+            name,
+            RRF_RT_REG_SZ,
+            ptr::null_mut(),
+            current.as_mut_ptr().cast(),
+            &mut size,
+        ) == 0
+            && current.get(..size as usize / 2) == Some(command.as_slice())
+        {
+            return true;
+        }
         command.len() <= 260
             && RegSetKeyValueW(
                 HKEY_CURRENT_USER,

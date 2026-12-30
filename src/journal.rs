@@ -164,8 +164,58 @@ impl Journal {
         out.write_all(&serde_json::to_vec(self)?)?;
         out.sync_all()?;
         drop(out);
-        fs::rename(tmp, path)
+        fs::rename(tmp, path)?;
+        backup(path);
+        Ok(())
     }
+}
+
+pub fn backup(path: &Path) {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if path.file_name() != Some(std::ffi::OsStr::new("journal.json")) || !path.exists() {
+        return;
+    }
+    let day = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        / 86400;
+    if snapshot(path, day).is_err() && !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        crate::ui::alert(crate::lang::text("backupError"));
+    }
+}
+
+fn snapshot(path: &Path, day: u64) -> io::Result<()> {
+    let folder = path.with_file_name("Backups");
+    let target = folder.join(format!("journal-{day}.json"));
+    if target.try_exists()? {
+        return Ok(());
+    }
+    fs::create_dir_all(&folder)?;
+    let tmp = target.with_extension("tmp");
+    fs::copy(path, &tmp)?;
+    Journal::load(&tmp)?;
+    fs::rename(tmp, &target)?;
+    let mut copies = Vec::new();
+    for file in fs::read_dir(&folder)? {
+        let file = file?;
+        if let Some(name) = file.file_name().to_str()
+            && let Some(n) = name
+                .strip_prefix("journal-")
+                .and_then(|s| s.strip_suffix(".json"))
+                .and_then(|s| s.parse::<u64>().ok())
+            && name == format!("journal-{n}.json")
+            && file.file_type()?.is_file()
+        {
+            copies.push((n, file.path()));
+        }
+    }
+    copies.sort_unstable();
+    for (_, old) in copies.iter().take(copies.len().saturating_sub(7)) {
+        fs::remove_file(old)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -203,6 +253,26 @@ mod tests {
         assert!(j.accepts(&j.data));
         j.data.pets.friends[0].shown = Some(6);
         assert!(!j.data.valid());
+    }
+
+    #[test]
+    fn snapshots_keep_seven_and_preserve_first_save() {
+        let dir = std::env::temp_dir().join(format!("bj-snapshot-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("test.json");
+        Journal::default().save(&path).unwrap();
+        for day in 1..=9 {
+            snapshot(&path, day).unwrap();
+        }
+        fs::write(&path, "{").unwrap();
+        snapshot(&path, 9).unwrap();
+        assert!(snapshot(&path, 10).is_err());
+        let folder = dir.join("Backups");
+        assert!(!folder.join("journal-2.json").exists());
+        for day in 3..=9 {
+            Journal::load(&folder.join(format!("journal-{day}.json"))).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -3,6 +3,12 @@ const assert=require('node:assert/strict')
 const {due,needed}=require('./reminders')
 const tue=new Date(2026,11,29,18,30)
 const item={enabled:true,time:'18:30',days:[2,5]}
+test('catch up for 30 minutes and allow a rescheduled reminder',()=>{
+  assert.ok(due(item,new Date(2026,11,29,19,0)))
+  assert.ok(!due(item,new Date(2026,11,29,19,1)))
+  assert.ok(!due(item,tue,tue.toDateString()+' 18:30'))
+  assert.ok(due(item,tue,tue.toDateString()+' 17:00'))
+})
 test('local time, selected weekdays, month and deduplication',()=>{
   assert.ok(due(item,tue))
   assert.ok(due({...item,days:[1,2,4]},tue))

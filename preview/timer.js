@@ -80,6 +80,24 @@ $('#music').onclick = ()=>{
       $('#error').textContent = L.timer11
       return
     }
+    const probe=new Audio()
+    const url=URL.createObjectURL(file)
+    try{
+      await new Promise((resolve,reject)=>{
+        probe.oncanplay=resolve
+        probe.onerror=reject
+        probe.src=url
+        probe.load()
+      })
+    }catch{
+      if(e.target.isConnected)$('#error').textContent=L.timer11
+      return
+    }finally{
+      probe.removeAttribute('src')
+      probe.load()
+      URL.revokeObjectURL(url)
+    }
+    if(!dialog.open || !e.target.isConnected || file!==e.target.files[0])return
     if(desktop) {
       try { await media('audio',file) }
       catch {
@@ -88,7 +106,8 @@ $('#music').onclick = ()=>{
       }
     }
     setFile(file)
-    chooseTrack('file')
+    if(dialog.open && e.target.isConnected)chooseTrack('file')
+    else {showTrack();syncAudio()}
   }
 }
 function drawClock(){
@@ -157,6 +176,7 @@ if(desktop){
   }).catch(()=>notify(L.timer20))
 }
 updateTimer()
+let settingsDraft
 $('#settings').onclick = ()=>{
   modal(L.nav9,`<div class="stack"><button id="colors" class="option">${L.nav14} ${icon('palette')}</button>
     <button id="open-reminders" class="option">${L.reminders} ${icon('right')}</button>
@@ -175,9 +195,18 @@ $('#settings').onclick = ()=>{
       <p>${L.timer25}</p>
       <button class="primary">${L.journal35}</button>
     </form><p>${desktop?L.timer26:L.timer27}</p></div>`)
-  $('#colors').onclick = themesModal
-  $('#open-reminders').onclick = window.reminderSettings
-  if(desktop)$('#updates').onclick=showUpdates
+  if(settingsDraft){
+    $('.duration').value=settingsDraft.minutes
+    $(`input[name=pet][value="${settingsDraft.pet}"]`).checked=true
+    settingsDraft=null
+  }
+  const open=next=>()=>{
+    settingsDraft={minutes:$('.duration').value,pet:$('input[name=pet]:checked').value}
+    next()
+  }
+  $('#colors').onclick = open(themesModal)
+  $('#open-reminders').onclick = open(window.reminderSettings)
+  if(desktop)$('#updates').onclick=open(showUpdates)
   onSave(()=>{
     active = pets.find(p=>p.id===$('input[name=pet]:checked').value)
     save()

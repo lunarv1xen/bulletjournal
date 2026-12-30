@@ -44,8 +44,8 @@ function restoreDiary(data){
     diary.set(id,{...values,date:new Date(y,m,d,12)})
   }
 }
-function saveDiary(){
-  if(desktop && !locked) send('diary',{entries:diaryData()})
+function saveDiary(id){
+  if(desktop && !locked) send('diary',{id,entry:diary.get(id)??null,reasons:reasons.slice(presetCount)})
 }
 function receiveDiary(data){
   restoreDiary(data)
@@ -154,7 +154,7 @@ function renderDiary(date){
   }
   if(period)return showSummary()
   const id=diaryKey(date)
-  const entry=diary.get(id)??{date,emotions:[],causes:[],note:''}
+  const entry=diary.get(id)??{date:new Date(date),emotions:[],causes:[],note:''}
   const month=date.getMonth(),year=date.getFullYear()
   const first=new Date(year,month,1,12)
   const days=new Date(year,month+1,0).getDate()
@@ -203,19 +203,35 @@ function renderDiary(date){
       }).join('')
     document.querySelectorAll('.calendar button').forEach((b,i)=>b.onclick=()=>selectDay(plusDays(first,i)))
   }
+  let limit=30,refresh
   const results=()=>{
+    clearTimeout(refresh)
     const query=$('#findEntry').value.trim().toLowerCase()
-    const matches=[...diary.values()].sort((a,b)=>b.date-a.date).filter(e=>
-      [e.note,e.thanks,...e.causes.map(reasonName),...e.emotions.map(i=>feelings[i][1])].join(' ').toLowerCase().includes(query))
-    $('#results').innerHTML=matches.map(e=>`<button><span>${feelings[e.emotions[0]]?.[0]??icon('smile')}</span><div><b>${shortDate(e.date)}</b><small>${escapeText(e.note.trim()||e.thanks?.trim()||e.causes.map(reasonName).join(', ')||e.emotions.map(i=>feelings[i][1]).join(', ')||L.feelings94)}</small></div></button>`).join('')||`<p class="hint">${L.feelings95}</p>`
+    const matches=[...diary.values()].filter(e=>!query||
+      [e.note,e.thanks,...e.causes.map(reasonName),...e.emotions.map(i=>feelings[i][1])].join(' ').toLowerCase().includes(query)).sort((a,b)=>b.date-a.date)
+    const scroll=$('#results').scrollTop
+    const stamp=d=>d.getFullYear()===today.getFullYear()?shortDate(d):label(d,{day:'numeric',month:'long',year:'numeric'})
+    $('#results').innerHTML=matches.slice(0,limit).map(e=>`<button><span>${feelings[e.emotions[0]]?.[0]??icon('smile')}</span><div><b>${stamp(e.date)}</b><small>${escapeText(e.note.trim()||e.thanks?.trim()||e.causes.map(reasonName).join(', ')||e.emotions.map(i=>feelings[i][1]).join(', ')||L.feelings94)}</small></div></button>`).join('')||`<p class="hint">${L.feelings95}</p>`
     document.querySelectorAll('#results button').forEach((b,i)=>b.onclick=()=>selectDay(matches[i].date))
+    if(matches.length>limit){
+      $('#results').insertAdjacentHTML('beforeend',`<button id="moreEntries">${L.moreEntries}</button>`)
+      $('#moreEntries').onclick=()=>{limit+=30;results()}
+    }
+    $('#results').scrollTop=scroll
     $('#erase').hidden=!diary.has(id)
     $('#recorded').textContent=desktop?L.feelings96:diary.has(id)?L.feelings97:L.feelings98
   }
-  function update(){
+  const search=$('#findEntry')
+  function update(typing=false){
+    const existed=diary.has(id)
     if(entry.note.trim()||entry.thanks?.trim()||entry.causes.length||entry.emotions.length||entry.energy||entry.quality||entry.hours!=null) diary.set(id,entry)
     else diary.delete(id)
-    saveDiary()
+    saveDiary(id)
+    if(typing && existed===diary.has(id)){
+      clearTimeout(refresh)
+      refresh=setTimeout(()=>{if(search.isConnected)results()},250)
+      return
+    }
     calendar()
     results()
   }
@@ -263,7 +279,7 @@ function renderDiary(date){
       reasons.push(name)
       entry.causes.push(name)
       diary.set(id,entry)
-      saveDiary()
+      saveDiary(id)
       dialog.close()
       render()
     })
@@ -278,16 +294,16 @@ function renderDiary(date){
     if(emotion)support()
     update()
   }
-  $('#thoughts').oninput=e=>{entry.note=e.target.value;update()}
-  $('#thanks').oninput=e=>{entry.thanks=e.target.value;update()}
-  $('#findEntry').oninput=results
+  $('#thoughts').oninput=e=>{entry.note=e.target.value;update(true)}
+  $('#thanks').oninput=e=>{entry.thanks=e.target.value;update(true)}
+  search.oninput=()=>{limit=30;$('#results').scrollTop=0;results()}
   $('#backMonth').onclick=()=>selectDay(new Date(year,month-1,1,12))
   $('#forwardMonth').onclick=()=>selectDay(new Date(year,month+1,1,12))
   $('#now').onclick=()=>selectDay(today)
   $('#erase').onclick=()=>{
     modal(L.feelings122,`<div class="stack"><p>${L.feelingsDelete.replace('{date}',shortDate(date))}</p><div class="actions"><button id="cancel">${L.feelings125}</button><button id="deleteEntry" class="primary">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick=()=>dialog.close()
-    $('#deleteEntry').onclick=()=>{diary.delete(id);saveDiary();dialog.close();render()}
+    $('#deleteEntry').onclick=()=>{diary.delete(id);saveDiary(id);dialog.close();render()}
   }
   support()
   scores()

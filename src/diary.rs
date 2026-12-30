@@ -17,12 +17,12 @@ pub struct Diary {
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Entries {
-    reasons: Vec<String>,
-    days: BTreeMap<String, Entry>,
+    pub reasons: Vec<String>,
+    pub days: BTreeMap<String, Entry>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Entry {
+pub struct Entry {
     emotions: Vec<u8>,
     causes: Vec<String>,
     note: String,

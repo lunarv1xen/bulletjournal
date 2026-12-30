@@ -8,7 +8,7 @@ assert.deepEqual(Object.keys(L).sort(),Object.keys(base).sort())
 assert.equal(new Intl.Locale(L.locale).toString().toLowerCase(),code)
 for(const [key,value] of Object.entries(L)){
   assert(typeof value==='string' && value.trim() && !/[<>"]/.test(value),key)
-  assert.deepEqual(value.match(/\{[^}]*\}/g),base[key].match(/\{[^}]*\}/g),key)
+  assert.deepEqual(value.match(/\{[^}]*\}/g)?.sort(),base[key].match(/\{[^}]*\}/g)?.sort(),key)
 }
 for(const file of ['Превью.html',...['journal','timer','shop','feelings','reminders','updates'].map(n=>`preview/${n}.js`)]){
   const source=fs.readFileSync(file,'utf8')

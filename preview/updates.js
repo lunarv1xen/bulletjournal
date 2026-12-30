@@ -21,4 +21,7 @@ function updateStatus(state){
     notice.lastElementChild.onclick=()=>notice.hidden=true
   }
 }
-if(desktop)send('checkUpdate')
+if(desktop){
+  if($('#content').childElementCount && typeof checkReminders==='function' && typeof updateTimer==='function')send('ready')
+  send('checkUpdate')
+}
