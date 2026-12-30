@@ -169,7 +169,7 @@ function renderList(items) {
 }
 function taskForm(task) {
   modal(task?L.journal29:L.journal32,`<form>
-    <label>${L.feelings117}<input name="title" placeholder="${L.journal33}" maxlength="150" value="${escapeText(task?.name||'')}" required pattern=".*\S.*"></label>
+    <label>${L.feelings117}<input name="title" placeholder="${L.journal33}" maxlength="150" value="${escapeText(task?.name||'')}" required pattern=".*\\S.*"></label>
     <fieldset><legend>${L.journal34}</legend><div class="choices">${priorities.map((_,p)=>`
       <label><input type="radio" name="priority" value="${p}" ${task?.priority===p?'checked':''} required>${priorityTag(p)}</label>`).join('')}</div>
     </fieldset>
@@ -274,7 +274,7 @@ const habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)}
 })
 function habitForm(habit){
   modal(habit?L.journal65:L.journal66,`<form>
-    <label>${L.feelings117}<input name="habit" maxlength="60" required pattern=".*\S.*" value="${escapeText(habit?.name || '')}" placeholder="${L.journal67}"></label>
+    <label>${L.feelings117}<input name="habit" maxlength="60" required pattern=".*\\S.*" value="${escapeText(habit?.name || '')}" placeholder="${L.journal67}"></label>
     <fieldset><legend>${L.journal68}</legend><div class="picture-options">
       ${pictures.map((name,i)=>`<label class="art${i}" title="${name}">
         <input type="radio" name="picture" aria-label="${name}" value="${i}" ${i===(habit?.picture ?? 0)?'checked':''}>

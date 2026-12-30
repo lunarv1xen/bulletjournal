@@ -5,7 +5,9 @@
 
 Планировщик на русском языке для **Windows 11 x64**. Соберите задачи на день, включите таймер Pomodoro, а вечером отметьте настроение и запишите, что запомнилось. За выполненные дела вы получаете монеты, на которые можно купить подарок виртуальному питомцу.
 
-**[Скачать Bullet Journal 1.4.0 для Windows](https://github.com/lunarv1xen/bulletjournal/releases/download/v1.4.0/Bullet-Journal-1.4.0-Windows-x64.zip)** · [Как обновить](#обновление) · [Как запустить](#запуск) · [Все выпуски](https://github.com/lunarv1xen/bulletjournal/releases)
+**[Скачать Bullet Journal 1.4.1 для Windows](https://github.com/lunarv1xen/bulletjournal/releases/download/v1.4.1/Bullet-Journal-1.4.1-Windows-x64.zip)** · [Как обновить](#обновление) · [Как запустить](#запуск) · [Все выпуски](https://github.com/lunarv1xen/bulletjournal/releases)
+
+**В версии 1.4.1** исправлена ошибка «Используйте требуемый формат» при создании и редактировании задач и привычек. Чтобы обновиться с 1.4.0, откройте **Настройки → Обновления → Проверить обновления**.
 
 ![Раздел «Мой день»: таймер на 25 минут, фенёк Фини и список задач с приоритетами](screenshots/day.png)
 
@@ -27,11 +29,11 @@
 2. Для подстраховки скопируйте папку `%LOCALAPPDATA%\Bullet Journal` целиком в отдельное место. Оставьте исходную папку на месте.
 3. Распакуйте новый архив в папку программы. Не распаковывайте его в папку данных. Запустите `Bullet Journal.exe` на том же компьютере под той же учётной записью Windows.
 
-Версия 1.4.0 автоматически открывает прежнюю историю. Импорт не требуется. Если журнал неожиданно пуст, закройте его и проверьте профиль Windows и расположение исходной папки данных перед добавлением записей.
+Версия 1.4.1 автоматически открывает прежнюю историю. Импорт не требуется. Если журнал неожиданно пуст, закройте его и проверьте профиль Windows и расположение исходной папки данных перед добавлением записей.
 
 ## Запуск
 
-1. Скачайте `Bullet-Journal-1.4.0-Windows-x64.zip` из раздела **Releases**. В меню **Code → Download ZIP** находятся исходники и документация со скриншотами.
+1. Скачайте `Bullet-Journal-1.4.1-Windows-x64.zip` из раздела **Releases**. В меню **Code → Download ZIP** находятся исходники и документация со скриншотами.
 2. Распакуйте архив целиком в удобную папку.
 3. Запустите `Bullet Journal.exe`. Оставьте `WebView2Loader.dll` рядом с программой.
 
@@ -132,10 +134,10 @@
 
 Архив содержит `Bullet Journal.exe`, `WebView2Loader.dll` и [лицензии сторонних компонентов](THIRD-PARTY-NOTICES.txt). В этом репозитории опубликованы исходники, готовая сборка и документация.
 
-SHA-256 архива версии 1.4.0:
+SHA-256 архива версии 1.4.1:
 
 ```text
-f322b142397784fbdf4c353e2db252ab2223d6c9738846bce553c23a62bad14c
+8db0978d987ce65c3e0014af1e3036a66a98eb3b165cef0d2967c645352bf16b
 ```
 
 ## Перевод
@@ -155,4 +157,4 @@ cargo build --locked --release
 
 Файл результата — `target\release\bullet-journal.exe`. В поставляемой сборке для GNU x64 использованы Rust 1.101.0 и LLVM-MinGW с линковщиком LLD. Для запуска этой сборки рядом с программой нужна 64-битная `WebView2Loader.dll` из Microsoft.Web.WebView2 1.0.3800.47.
 
-Исходники логики и сохранения находятся в `src` и `rules.rs`. Rust встраивает интерфейс из `Превью.html`, `preview`, `lang`, `art` и `assets` в исполняемый файл. Проверка логики интерфейса: `node --test preview/rules.test.js preview/pomodoro.test.js preview/shop.test.js preview/reminders.test.js preview/updates.test.js`. Лицензии сторонних компонентов — `THIRD-PARTY-NOTICES.txt`.
+Исходники логики и сохранения находятся в `src` и `rules.rs`. Rust встраивает интерфейс из `Превью.html`, `preview`, `lang`, `art` и `assets` в исполняемый файл. Проверка логики интерфейса: `node --test preview/rules.test.js preview/pomodoro.test.js preview/shop.test.js preview/reminders.test.js preview/updates.test.js preview/names.test.js`. Лицензии сторонних компонентов — `THIRD-PARTY-NOTICES.txt`.
