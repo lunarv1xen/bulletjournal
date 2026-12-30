@@ -1,0 +1,33 @@
+name: ZIP downloads
+on:
+  schedule:
+    - cron: '17 * * * *'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: zip-downloads
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count published ZIP downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          count=$(gh api --paginate "$api/releases?per_page=100" |
+            jq -se '[.[][] | select(.draft == false) | .assets[] |
+              select(.name | ascii_downcase | endswith(".zip")) | .download_count] | add // 0')
+          badge=$(jq -cn --arg n "$count" '{schemaVersion:1,label:"Скачиваний ZIP",message:$n,color:"8054c4"}')
+          file="$api/contents/downloads.json"
+          old=$(gh api "$file?ref=stats")
+          if [[ $(jq -r '.content | @base64d' <<< "$old") != "$badge" ]]; then
+            gh api -X PUT "$file" -f branch=stats -f message="ZIP downloads: $count" \
+              -f sha="$(jq -r .sha <<< "$old")" -f content="$(echo "$badge" | base64 -w0)" --silent
+          fi

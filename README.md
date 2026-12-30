@@ -1,7 +1,7 @@
 # Bullet Journal
 
 [![Telegram: @lunarv1xen](https://img.shields.io/badge/Telegram-%40lunarv1xen-2588c9?logo=telegram&logoColor=white)](https://t.me/lunarv1xen)
-[![Всего скачиваний всех выпусков](https://img.shields.io/github/downloads/lunarv1xen/bulletjournal/total?label=Скачиваний&color=8054c4)](https://github.com/lunarv1xen/bulletjournal/releases)
+[![Скачиваний ZIP за все выпуски](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Flunarv1xen%2Fbulletjournal%2Fstats%2Fdownloads.json)](https://github.com/lunarv1xen/bulletjournal/releases)
 
 Планировщик на русском языке для **Windows 11 x64**. Соберите задачи на день, включите таймер Pomodoro, а вечером отметьте настроение и запишите, что запомнилось. За выполненные дела вы получаете монеты, на которые можно купить подарок виртуальному питомцу.
 
