@@ -156,9 +156,3 @@ cargo build --locked --release
 Файл результата — `target\release\bullet-journal.exe`. В поставляемой сборке для GNU x64 использованы Rust 1.101.0 и LLVM-MinGW с линковщиком LLD. Для запуска этой сборки рядом с программой нужна 64-битная `WebView2Loader.dll` из Microsoft.Web.WebView2 1.0.3800.47.
 
 Исходники логики и сохранения находятся в `src` и `rules.rs`. Rust встраивает интерфейс из `Превью.html`, `preview`, `lang`, `art` и `assets` в исполняемый файл. Проверка логики интерфейса: `node --test preview/rules.test.js preview/pomodoro.test.js preview/shop.test.js preview/reminders.test.js preview/updates.test.js`. Лицензии сторонних компонентов — `THIRD-PARTY-NOTICES.txt`.
-
-### Подготовка следующего выпуска
-
-Для официальной сборки нужен исходный профиль Windows с ключом подписи. Измените версию в `Cargo.toml` и `Cargo.lock`, соберите и проверьте программу. Создайте `Bullet-Journal-X.Y.Z-Windows-x64.zip` с тремя файлами в корне, как указано выше. Подпишите окончательный архив командой `.\tools\sign-release.ps1 -Version X.Y.Z -Folder C:\Releases`. Приложите архив и полученный `update.json` к одному стабильному релизу с тегом `vX.Y.Z` и отметьте его как последний. Не меняйте архив после подписания.
-
-В репозитории хранится только открытый ключ `src/release-key.xml`. Файл `release.dpapi` нельзя публиковать. Новый ключ не подойдёт для уже установленных версий.
