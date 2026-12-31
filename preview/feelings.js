@@ -56,12 +56,14 @@ function diarySaved(edit,ok){
   if(status)status.textContent=diaryStatus(status.dataset.day)
 }
 function saveDiary(id){
+  if(!desktop)previewMedals()
   if(!desktop || locked)return
   editedDay=id
   diarySaved(++revision)
   send('diary',{revision,id,entry:diary.get(id)??null,reasons:reasons.slice(presetCount)})
 }
 function receiveDiary(data){
+  if(data===null)$('#medal-notice')?.remove()
   offerUndo()
   $('#printout').replaceChildren()
   saveStatus=''
@@ -166,8 +168,9 @@ function showSummary(){
       const plans=tasks.filter(t=>ids.has(t.date)&&(t.period==='day'||t.period===(i?'month':'week')))
       return `<p><b>${shortDate(start)} — ${shortDate(today)}</b><br>${L.doneTotal}: ${completed(plans)}/${plans.length} · ${L.habitTotal}: ${habits.reduce((n,h)=>n+[...ids].filter(k=>h.days.has(k)).length,0)} · ${L.diaryTotal}: ${[...ids].filter(k=>diary.has(k)).length}</p>`
     }).join('')}
-    <p>${L.awards}: ${[7,30,100,365].map(n=>`${diary.size>=n?'✓':'○'} ${n}`).join(' · ')}</p>
+    <button id="open-medals" class="option">${L.awards}: ${medalGoals[0].map((n,i)=>`${medalRanks[0]>i?'✓':'○'} ${n}`).join(' · ')} ${icon('right')}</button>
   </section>`
+  $('#open-medals').onclick=()=>go('medals')
   document.querySelectorAll('.range button').forEach((b,i)=>b.onclick=()=>{period=i?30:7;showSummary()})
   document.querySelectorAll('.timeline button').forEach((b,i)=>b.onclick=()=>selectDay(days[i]))
 }

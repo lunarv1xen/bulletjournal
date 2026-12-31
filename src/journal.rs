@@ -125,12 +125,46 @@ impl Data {
 #[serde(deny_unknown_fields)]
 pub struct Journal {
     #[serde(default)]
+    pub medals: [u8; 6],
+    #[serde(default)]
     pub diary: crate::diary::Diary,
     pub data: Data,
     pub timer: Timer,
 }
 
+pub const GOALS: [[usize; 4]; 6] = [
+    [7, 30, 100, 365],
+    [5, 25, 100, 500],
+    [7, 30, 100, 365],
+    [1, 4, 25, 100],
+    [1, 5, 15, 40],
+    [1, 4, 12, 52],
+];
+pub const BONUSES: [u64; 4] = [10, 15, 30, 50];
+
 impl Journal {
+    pub fn award(&mut self, diary_days: Option<usize>) -> bool {
+        let progress = [
+            diary_days.unwrap_or_default(),
+            self.data.tasks.iter().filter(|t| t.done).count(),
+            self.data.habits.iter().map(|h| h.days.len()).sum(),
+            self.timer.focus_total as usize,
+            self.data
+                .pets
+                .friends
+                .iter()
+                .flat_map(|p| p.counts)
+                .map(|n| n as usize)
+                .sum(),
+            self.data.ratings.len(),
+        ];
+        let before = self.medals;
+        for ((rank, goals), count) in self.medals.iter_mut().zip(GOALS).zip(progress) {
+            *rank = (*rank).max(goals.partition_point(|&goal| goal <= count) as u8);
+        }
+        before != self.medals
+    }
+
     pub fn accepts(&self, data: &Data) -> bool {
         data.valid()
             && data.pets.spent() <= self.data.pets.spent() + self.balance()
@@ -149,6 +183,12 @@ impl Journal {
             .filter(|t| t.done)
             .map(|t| u64::from(rules::reward(t.period, t.priority)))
             .sum::<u64>()
+            .saturating_add(
+                self.medals
+                    .iter()
+                    .flat_map(|&rank| BONUSES.iter().take(rank as usize))
+                    .sum(),
+            )
             .saturating_sub(self.data.pets.spent())
     }
 
@@ -172,7 +212,10 @@ impl Journal {
 
     fn read(path: &Path) -> io::Result<Self> {
         let mut journal: Self = serde_json::from_slice(&fs::read(path)?)?;
-        if !journal.data.valid() || !journal.timer.valid() {
+        if !journal.data.valid()
+            || !journal.timer.valid()
+            || journal.medals.iter().any(|&rank| rank > 4)
+        {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 crate::lang::text("corrupt"),
@@ -427,6 +470,20 @@ pub fn protect_backups(path: &Path, pin: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn awards_survive_undo_and_restart() {
+        let mut j = Journal::default();
+        j.timer.focus_total = 4;
+        assert!(j.award(None));
+        assert_eq!(j.balance(), 25);
+        j.timer.focus_total = 0;
+        let mut j: Journal = serde_json::from_slice(&serde_json::to_vec(&j).unwrap()).unwrap();
+        assert!(!j.award(None));
+        j.timer.focus_total = 4;
+        assert!(!j.award(None));
+        assert_eq!(j.balance(), 25);
+    }
 
     #[test]
     fn three_friends_expand_without_losing_purchases() {

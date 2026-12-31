@@ -16,6 +16,8 @@ pub struct Timer {
     pub phase: Phase,
     pub remaining: u64,
     pub completed: u8,
+    #[serde(default)]
+    pub focus_total: u32,
     pub long_minutes: u8,
     pub paused: bool,
     #[serde(skip)]
@@ -28,6 +30,7 @@ impl Default for Timer {
             phase: Phase::Focus,
             remaining: 25 * MINUTE,
             completed: 0,
+            focus_total: 0,
             long_minutes: 15,
             paused: false,
             end: None,
@@ -56,6 +59,7 @@ impl Timer {
             self.remaining = end - now;
         } else if self.phase == Phase::Focus {
             self.completed += 1;
+            self.focus_total = self.focus_total.saturating_add(1);
             self.start_break(end, self.completed == 4);
             self.tick(now);
         } else {
@@ -127,6 +131,7 @@ mod tests {
             now += timer.remaining;
             timer.tick(now);
             assert_eq!(timer.completed, n % 4);
+            assert_eq!(timer.focus_total, u32::from(n));
             assert_eq!(timer.remaining, 25 * MINUTE);
             assert!(!timer.running());
         }

@@ -263,7 +263,7 @@ function renderShop(state,status,daily){
     }
   }
   for(const gift of gifts) $('#gift'+gift.id).onclick=()=>{
-    if(!give(active,gift,balance(tasks))) return
+    if(!give(active,gift,balance(tasks)+medalCoins())) return
     save()
     render()
     const next=friendship(active)

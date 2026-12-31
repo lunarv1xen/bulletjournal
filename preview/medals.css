@@ -1,0 +1,21 @@
+.panel.medal-view{background:none;box-shadow:none;padding:0}
+.medal-summary,.medal-head,.medal-score,.medal-steps,#medal-notice{display:flex;align-items:center;gap:12px}
+.medal-summary{flex-wrap:wrap;background:linear-gradient(110deg,#ede5ff,#fff6e7);margin-bottom:18px}
+.medal-summary strong{font-size:21px}
+.medal-summary p{width:100%;margin:0}
+.medal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:18px}
+.medal-grid article{color:var(--muted);font-size:15px;padding:20px}
+.medal-art{display:block;flex:none;width:84px;aspect-ratio:1;background:url(../art/medals.png) 0 0/300% 200%}
+.medal-head h2{color:var(--ink);font-size:19px;margin:0 0 5px}
+.medal-score,.medal-steps{justify-content:space-between;margin-top:14px;color:#66469e}
+.medal-grid progress{width:100%;height:9px;display:block;margin-top:9px;appearance:none;border:0;accent-color:#8759d9}
+.medal-grid progress::-webkit-progress-bar{border-radius:8px;background:#eeeaf8}
+.medal-grid progress::-webkit-progress-value{border-radius:8px;background:linear-gradient(90deg,#ae89f7,#8152ce)}
+.medal-steps{gap:4px;font-size:13px;font-weight:750}
+.medal-steps span{background:#f4f1fa;padding:5px 0;border-radius:10px;flex:1;text-align:center}
+.medal-steps .earned{background:#dcf6ec;color:#226754}
+#medal-notice{position:fixed;right:16px;top:16px;z-index:100;pointer-events:none;background:#fffaf0;border:2px solid #ffdc92;padding:12px 20px 12px 10px;max-width:calc(100vw - 32px);border-radius:22px;box-shadow:0 8px 32px #59348830}
+#medal-notice strong{display:block;font-size:18px}
+#medal-notice .medal-art{width:64px}
+@media(prefers-reduced-motion:no-preference){#medal-notice{animation:win-medal .35s ease-out}}
+@keyframes win-medal{from{opacity:0;transform:translateY(-20px) scale(.93)}}

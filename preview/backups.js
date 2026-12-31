@@ -49,7 +49,9 @@ function restoreFailed(needPin=false){
     $('#backup-pin input').focus()
   }
 }
-function restored({data,timer,entries}){
+function restored({data,timer,entries,medals}){
+  medalRanks=medals
+  $('#medal-notice')?.remove()
   if(desktop.recovering){
     desktop.recovering=false
     $('#close-modal').hidden=false

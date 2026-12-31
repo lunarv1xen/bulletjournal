@@ -38,7 +38,8 @@ seed('month',[
 ])
 const titles = {day:L.nav3,week:L.nav4,month:L.nav5,habit:L.nav6,pet:L.nav8}
 titles.feelings=L.nav7
-let page = !desktop && ['#habit','#pet','#feelings','#week'].includes(location.hash) ? location.hash.slice(1) : 'day'
+titles.medals=L.medalTitle
+let page = !desktop && ['#habit','#pet','#feelings','#week','#medals'].includes(location.hash) ? location.hash.slice(1) : 'day'
 const dates = {day:today, week:today, month:today, habit:today,feelings:today}
 if(desktop){
   restoreDiary(desktop.entries)
@@ -56,7 +57,7 @@ function send(cmd, fields={}){
   window.ipc.postMessage(JSON.stringify({cmd,...fields}))
 }
 function save(){
-  if(!desktop) return
+  if(!desktop) return previewMedals()
   const data = {tasks, habits:habits.map(h=>({...h,days:[...h.days]})), theme:background, track, pets:petData(),ratings:Object.fromEntries(weeklyRatings)}
   send('save',{data,today:key('day',today)})
 }
@@ -240,14 +241,16 @@ function render() {
   $('#timer').dataset.pet = active.id
   $('#content').classList.toggle('habit-view', page==='habit')
   $('#content').classList.toggle('diary',page==='feelings')
-  $('#dates').hidden = page==='pet'
+  $('#dates').hidden = page==='pet'||page==='medals'
+  $('#content').classList.toggle('medal-view',page==='medals')
   $('#next').disabled=false
   const date = dates[page] || today
   const start = monday(date)
   $('#date').textContent = page==='day'||page==='feelings' ? upper(label(date,{weekday:'long',day:'numeric',month:'long',...(date.getFullYear()!==today.getFullYear()?{year:'numeric'}:{})}))
     : page==='month' ? upper(label(date,{month:'long',year:'numeric'}))
     : `${shortDate(start)} — ${shortDate(plusDays(start,6))}, ${plusDays(start,6).getFullYear()}`
-  receiveStats({balance:coinsLeft(balance(tasks)),mood:mood(list('day',today))},true)
+  receiveStats({balance:coinsLeft(balance(tasks)+medalCoins()),mood:mood(list('day',today))},true)
+  if(page==='medals')return renderMedals()
   if (page==='habit') renderHabits(start)
   else if(page==='feelings') renderDiary(date)
   else if (page!=='pet') renderList(list(page,date))
@@ -290,7 +293,7 @@ $('#wallet').onclick = ()=>modal(L.nav13,`<div class="stack">
     <strong>${L.journal48} ${stats.balance} ${L.shop118}</strong>
     <table><thead><tr><th>${L.journal49}</th><th>${L.journal50}</th><th>${L.journal51}</th><th>${L.journal52}</th></tr></thead>
     <tbody>${priorities.map((p,i)=>`<tr><th>${p}</th><td>${rewards.day[i]}</td><td>${rewards.week[i]}</td><td>${rewards.month[i]}</td></tr>`).join('')}</tbody></table>
-    <p>${L.journal53}</p></div>`)
+    <p>${L.medalIncome}: +${medalCoins()}</p><p>${L.journal53}</p></div>`)
 const pictures = [L.journal54,L.journal55,L.journal56,L.journal57,L.journal58,L.journal59]
 let habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)})) : [L.journal60,L.journal61,L.journal62,L.feelings25,L.journal63,L.journal64].map((name,i)=>{
   const days = new Set()
@@ -455,4 +458,6 @@ if(desktop){
   window.addEventListener('focus',checkDate)
   dialog.addEventListener('close',checkDate)
 }
+const pomodoro = Object.assign(new Pomodoro(), desktop?.timer)
+if(!desktop)previewMedals(true)
 render()

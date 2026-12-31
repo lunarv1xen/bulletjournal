@@ -10,7 +10,7 @@ test('download, defer, then install only on explicit confirmation',()=>{
   const elements={'#update-notice':notice,'#apply-update':{},'#later':{}}
   const dialog={open:false,close(){this.open=false}}
   const context={
-    L:require('../lang/ru-ru.json'),desktop:{version:'1.5.1'},dialog,
+    L:require('../lang/ru-ru.json'),desktop:{version:'1.5.2'},dialog,
     checkReminders(){},updateTimer(){},
     send:cmd=>commands.push(cmd),$:id=>elements[id],
     modal(){dialog.open=true;elements['#update-panel']={}}
@@ -21,7 +21,7 @@ test('download, defer, then install only on explicit confirmation',()=>{
   assert.deepEqual(commands,['checkUpdate'])
   context.updateStatus('failed')
   assert.equal(notice.hidden,true)
-  context.updateStatus('1.5.2')
+  context.updateStatus('1.5.3')
   assert.equal(notice.hidden,false)
   notice.firstElementChild.onclick()
   elements['#later'].onclick()

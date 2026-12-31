@@ -4,6 +4,7 @@ const shortBreak = 5 * 60000
 class Pomodoro {
   phase = 'focus'
   completed = 0
+  focusTotal = 0
   longMinutes = 15
   remaining = focusTime
   deadline = null
@@ -27,6 +28,7 @@ class Pomodoro {
     if (!this.running) return
     if (now >= this.deadline && this.phase === 'focus') {
       this.completed++
+      this.focusTotal++
       this.startBreak(this.deadline, this.completed === 4)
     }
     if (now >= this.deadline) this.ready()

@@ -175,6 +175,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut context = WebContext::new(Some(dir.join("WebView")));
     let mut pin = (!journal.diary.locked).then(String::new);
     let init = json!({
+        "medals":journal.medals,"goals":journal::GOALS,"bonuses":journal::BONUSES,
         "recovering":recovering,
         "version":env!("CARGO_PKG_VERSION"),
         "entries":entries,
@@ -228,6 +229,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let _keep_alive = (&lock, &window, &context);
         let time = clock.elapsed().as_millis() as u64;
         let mut save = false;
+        let mut check_awards = false;
         let mut timer_changed = false;
         let mut date = None;
         if recovering {
@@ -290,6 +292,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else {
                 dirty = None;
+                check_awards = true;
             }
         }
         match event {
@@ -312,7 +315,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = web.evaluate_script("diaryError(L.pinFailed)");
                 }
             }
-            Event::UserEvent(Command::Ready) => update::ready(),
+            Event::UserEvent(Command::Ready) => {
+                update::ready();
+                check_awards = !recovering;
+            }
             Event::UserEvent(Command::Backups) => {
                 let copies = json!(journal::backups(&path).ok());
                 let _ = web.evaluate_script(&format!("receiveBackups({copies})"));
@@ -346,7 +352,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         entries = opened;
                         pin = entries.as_ref().map(|_| String::new());
                         let state =
-                            json!({"data":journal.data,"timer":journal.timer,"entries":entries});
+                            json!({"data":journal.data,"timer":journal.timer,"entries":entries,"medals":journal.medals});
+                        check_awards = true;
                         let _ = web.evaluate_script(&format!("restored({state})"));
                     }
                     Err(e) => {
@@ -552,6 +559,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         pin = Some(code);
                         let _ = web.evaluate_script(&format!("receiveDiary({})", json!(opened)));
                         entries = Some(opened);
+                        check_awards = true;
                     } else {
                         let _ = web.evaluate_script(&format!("diaryError({})", json!(text("pin"))));
                     }
@@ -579,10 +587,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             timer_changed |= before != journal.timer.phase || !journal.timer.running();
             wake = Instant::now() + Duration::from_millis(journal.timer.remaining.min(1000));
         }
-        if (timer_changed || save)
+        let previous = journal.medals;
+        let days = entries.as_ref().filter(|_| dirty.is_none()).map(|e| e.days.len());
+        let awarded = (check_awards || timer_changed || save) && journal.award(days);
+        if (timer_changed || save || awarded)
             && let Err(e) = journal.save(&path)
         {
+            journal.medals = previous;
             ui::alert(&format!("{}\n{e}", text("changes")));
+        } else if awarded {
+            let _ = web.evaluate_script(&format!("receiveMedals({})", json!(journal.medals)));
         }
         if let Some(today) = date {
             let stats = json!({"balance":journal.balance(),"mood":journal.mood(&today)});

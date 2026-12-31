@@ -1,4 +1,3 @@
-const pomodoro = Object.assign(new Pomodoro(), desktop?.timer)
 const phaseNames = {focus:L.timer1,short:L.timer2,long:L.timer3}
 let interval
 let track = desktop?.data.track ?? 'none'
@@ -124,6 +123,7 @@ function tick(){
   }
   const before = pomodoro.phase
   pomodoro.tick(Date.now())
+  previewMedals()
   if(before===pomodoro.phase && pomodoro.running) return drawClock()
   updateTimer()
   notify(pomodoro.running ? `${phaseNames[pomodoro.phase]} · ${Math.ceil(pomodoro.remaining/60000)} ${L.timer13}` : L.timer14)
@@ -131,6 +131,7 @@ function tick(){
 function receiveTimer({timer,running}){
   const previous = pomodoro.phase
   Object.assign(pomodoro,timer,{deadline:running?performance.now()+timer.remaining:null})
+  if(page==='medals')renderMedals()
   updateTimer()
   if(previous!==timer.phase) notify(running ? phaseNames[timer.phase] : L.timer14)
 }

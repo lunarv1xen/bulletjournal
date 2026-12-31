@@ -22,6 +22,8 @@ pub fn serve(path: &str) -> Response<Cow<'static, [u8]>> {
         "/preview/lang.js" => ("text/javascript", include_bytes!("../preview/lang.js")),
         "/preview/rules.js" => ("text/javascript", include_bytes!("../preview/rules.js")),
         "/preview/plans.js" => ("text/javascript", include_bytes!("../preview/plans.js")),
+        "/preview/medals.js" => ("text/javascript", include_bytes!("../preview/medals.js")),
+        "/preview/medals.css" => ("text/css", include_bytes!("../preview/medals.css")),
         "/preview/journal.js" => ("text/javascript", include_bytes!("../preview/journal.js")),
         "/preview/timer.js" => ("text/javascript", include_bytes!("../preview/timer.js")),
         "/preview/updates.js" => ("text/javascript", include_bytes!("../preview/updates.js")),
@@ -46,6 +48,7 @@ pub fn serve(path: &str) -> Response<Cow<'static, [u8]>> {
             art!(
                 path,
                 "room",
+                "medals",
                 "postcards",
                 "moti-0",
                 "moti-1",
