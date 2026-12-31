@@ -32,6 +32,11 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 #[serde(tag = "cmd", rename_all = "camelCase")]
 enum Command {
     Ready,
+    Backups,
+    Restore {
+        name: String,
+        pin: String,
+    },
     CheckUpdate,
     InstallUpdate,
     #[serde(skip)]
@@ -48,12 +53,14 @@ enum Command {
         mood: bool,
     },
     Remind {
+        batch: u64,
         #[serde(default)]
         silent: bool,
         messages: Vec<String>,
         locked_date: Option<String>,
     },
     Diary {
+        revision: u64,
         id: String,
         entry: Option<diary::Entry>,
         reasons: Vec<String>,
@@ -187,47 +194,102 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut available = None;
     let mut check = clock;
     let mut dirty = None;
+    let mut revision = 0;
     events.run(move |event, _, flow| {
+        let protect_copies = |code: &str| {
+            if journal::protect_backups(&path, code).is_err() {
+                ui::alert(text("backupPinError"));
+            }
+        };
         let _keep_alive = (&lock, &window, &context);
         let time = clock.elapsed().as_millis() as u64;
         let mut save = false;
         let mut timer_changed = false;
         let mut date = None;
-        if dirty.is_some_and(|deadline| {
-            Instant::now() >= deadline
-                || matches!(
-                    event,
-                    Event::WindowEvent {
-                        event: WindowEvent::CloseRequested,
-                        ..
-                    } | Event::UserEvent(
-                        Command::Quit
-                            | Command::InstallUpdate
-                            | Command::Lock { .. }
-                            | Command::Background { .. }
-                    )
-                )
-        }) && let (Some(data), Some(code)) = (&entries, pin.as_deref())
+        let flush = matches!(
+            event,
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } | Event::UserEvent(
+                Command::Quit
+                    | Command::InstallUpdate
+                    | Command::Lock { .. }
+                    | Command::Restore { .. }
+                    | Command::Background { .. }
+            )
+        );
+        if dirty.is_some_and(|deadline| flush || Instant::now() >= deadline)
+            && let (Some(data), Some(code)) = (&entries, pin.as_deref())
         {
-            match diary::Diary::seal(data, code, mood_reminder) {
-                Ok(sealed) => journal.diary = sealed,
-                Err(_) => {
-                    dirty = Some(Instant::now() + Duration::from_secs(30));
-                    ui::alert(text("protect"));
-                    return;
-                }
-            }
-            if let Err(e) = journal.save(&path) {
+            let result = diary::Diary::seal(data, code, mood_reminder)
+                .map_err(|_| text("protect").to_owned())
+                .and_then(|sealed| {
+                    journal.diary = sealed;
+                    journal
+                        .save(&path)
+                        .map_err(|e| format!("{}\n{e}", text("changes")))
+                });
+            let _ = web.evaluate_script(&format!("diarySaved({revision},{})", result.is_ok()));
+            if let Err(message) = result {
                 let retry = Instant::now() + Duration::from_secs(30);
                 dirty = Some(retry);
-                ui::alert(&format!("{}\n{e}", text("changes")));
-                *flow = ControlFlow::WaitUntil(retry);
-                return;
+                if flush {
+                    if matches!(event, Event::UserEvent(Command::Restore { .. })) {
+                        let _ = web.evaluate_script("restoreFailed()");
+                    }
+                    ui::alert(&message);
+                    *flow = ControlFlow::WaitUntil(retry);
+                    return;
+                }
+            } else {
+                dirty = None;
             }
-            dirty = None;
         }
         match event {
             Event::UserEvent(Command::Ready) => update::ready(),
+            Event::UserEvent(Command::Backups) => {
+                let copies = json!(journal::backups(&path).ok());
+                let _ = web.evaluate_script(&format!("receiveBackups({copies})"));
+            }
+            Event::UserEvent(Command::Restore {
+                name,
+                pin: supplied,
+            }) => {
+                let Some(current) = pin.as_deref() else {
+                    let _ = web.evaluate_script("restoreFailed()");
+                    return;
+                };
+                let code = if current.is_empty() {
+                    &supplied
+                } else {
+                    current
+                };
+                if !code.is_empty()
+                    && (code.len() != 4 || !code.bytes().all(|n| n.is_ascii_digit()))
+                {
+                    let _ = web.evaluate_script("restoreFailed()");
+                    return;
+                }
+                match journal.restore(&path, &name, code, mood_reminder) {
+                    Ok((next, opened)) => {
+                        if next.diary.locked && current.is_empty() {
+                            protect_copies(code);
+                        }
+                        journal = next;
+                        entries = opened;
+                        pin = entries.as_ref().map(|_| String::new());
+                        let state =
+                            json!({"data":journal.data,"timer":journal.timer,"entries":entries});
+                        let _ = web.evaluate_script(&format!("restored({state})"));
+                    }
+                    Err(e) => {
+                        let need_pin =
+                            code.is_empty() && e.kind() == std::io::ErrorKind::PermissionDenied;
+                        let _ = web.evaluate_script(&format!("restoreFailed({need_pin})"));
+                    }
+                }
+            }
             Event::UserEvent(Command::CheckUpdate) if !checking && available.is_none() => {
                 next_update = Instant::now();
             }
@@ -292,18 +354,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Event::UserEvent(Command::Remind {
+                batch,
                 silent,
                 mut messages,
                 locked_date,
-            }) if reminders => {
-                if let Some(day) = locked_date
-                    && let Some(key) = journal.diary.reminder(&day)
-                {
+            }) => {
+                let mood = locked_date
+                    .as_deref()
+                    .and_then(|day| journal.diary.reminder(day));
+                if let Some(key) = mood {
                     messages.push(text(key).into());
                 }
-                if !messages.is_empty() {
-                    tray::notify(hwnd, &messages.join("\n"), silent);
-                }
+                let accepted = reminders
+                    && in_tray
+                    && !messages.is_empty()
+                    && tray::notify(hwnd, &messages.join("\n"), silent);
+                let included = locked_date.is_none() || mood.is_some();
+                let _ =
+                    web.evaluate_script(&format!("reminderResult({batch},{accepted},{included})"));
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -353,15 +421,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 save = true;
             }
             Event::UserEvent(Command::Today { today }) => date = Some(today),
-            Event::UserEvent(Command::Diary { id, entry, reasons }) => {
+            Event::UserEvent(Command::Diary {
+                revision: edit,
+                id,
+                entry,
+                reasons,
+            }) => {
                 if let Some(data) = entries.as_mut() {
+                    revision = edit;
                     data.reasons = reasons;
                     if let Some(value) = entry {
                         data.days.insert(id, value);
                     } else {
                         data.days.remove(&id);
                     }
-                    dirty.get_or_insert_with(|| Instant::now() + Duration::from_millis(350));
+                    let deadline = Instant::now() + Duration::from_millis(350);
+                    dirty = Some(dirty.map_or(deadline, |old| old.min(deadline)));
                 }
             }
             Event::UserEvent(Command::Lock {
@@ -385,6 +460,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             },
                         );
                         if result.is_ok() {
+                            if current.is_empty() {
+                                protect_copies(code);
+                            }
                             pin = None;
                             entries = None;
                             let _ = web.evaluate_script("receiveDiary(null)");
@@ -398,6 +476,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(Command::Unlock { pin: code }) => {
                 if pin.is_none() {
                     if let Ok(opened) = journal.diary.open(&code) {
+                        protect_copies(&code);
                         pin = Some(code);
                         let _ = web.evaluate_script(&format!("receiveDiary({})", json!(opened)));
                         entries = Some(opened);

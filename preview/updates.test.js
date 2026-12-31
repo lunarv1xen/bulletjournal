@@ -10,7 +10,7 @@ test('download, defer, then install only on explicit confirmation',()=>{
   const elements={'#update-notice':notice,'#apply-update':{},'#later':{}}
   const dialog={open:false,close(){this.open=false}}
   const context={
-    L:require('../lang/ru-ru.json'),desktop:{version:'1.4.0'},dialog,
+    L:require('../lang/ru-ru.json'),desktop:{version:'1.4.3'},dialog,
     checkReminders(){},updateTimer(){},
     send:cmd=>commands.push(cmd),$:id=>elements[id],
     modal(){dialog.open=true;elements['#update-panel']={}}

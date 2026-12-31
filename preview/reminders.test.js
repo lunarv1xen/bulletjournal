@@ -3,6 +3,30 @@ const assert=require('node:assert/strict')
 const {due,needed}=require('./reminders')
 const tue=new Date(2026,11,29,18,30)
 const item={enabled:true,time:'18:30',days:[2,5]}
+test('only Windows acceptance commits a pending batch, failures retry without duplicates',()=>{
+  const queue=[],storage={reminders:JSON.stringify({dayPlan:item,dayFinish:item})}
+  const context={
+    window:{},desktop:true,upper:String,label:String,Date:class extends Date{constructor(){super(+tue)}},
+    localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},
+    L:require('../lang/ru-ru.json'),weeklyRatings:new Map(),habits:[],diary:new Map(),
+    key:String,list:()=>[],plusDays:()=>tue,notify(){},
+    send(cmd,data){if(cmd==='remind')queue.push(data)}
+  }
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./reminders'),'utf8'),context)
+  const ui=context.window
+  ui.checkReminders()
+  assert.equal(queue.length,1)
+  assert.equal(storage.remindersSent,undefined)
+  ui.reminderResult(queue[0].batch,false)
+  ui.checkReminders()
+  assert.equal(queue.length,2)
+  ui.reminderResult(queue[0].batch,true)
+  assert.equal(storage.remindersSent,undefined)
+  ui.reminderResult(queue[1].batch,true)
+  ui.checkReminders()
+  assert.deepEqual(JSON.parse(storage.remindersSent),{dayPlan:tue.toDateString()+' 18:30'})
+  assert.equal(queue.length,2)
+})
 test('catch up for 30 minutes and allow a rescheduled reminder',()=>{
   assert.ok(due(item,new Date(2026,11,29,19,0)))
   assert.ok(!due(item,new Date(2026,11,29,19,1)))

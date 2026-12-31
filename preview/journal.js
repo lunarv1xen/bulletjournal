@@ -21,7 +21,7 @@ const label = (date, format) => date.toLocaleDateString(L.locale,format)
 const shortDate = date => label(date,{day:'numeric', month:'long'})
 const upper = s => s[0].toUpperCase()+s.slice(1)
 const priorities = [L.journal1, L.journal2, L.journal3]
-const tasks = desktop?.data.tasks ?? []
+let tasks = desktop?.data.tasks ?? []
 function seed(period, items) {
   if(desktop) return
   for (const [name,priority,done=false] of items) tasks.push({name,priority,done,period,date:key(period,today)})
@@ -111,7 +111,7 @@ function notify(text) {
 }
 const priorityTag = p => `<span class="priority p${p}" title="${priorities[p]} ${L.journal21}">${icon('flag')}${priorities[p]}</span>`
 const amount = n => `<span class="amount">+${n}${icon('coin')}</span>`
-const weeklyRatings = new Map(Object.entries(desktop?.data.ratings??{}))
+let weeklyRatings = new Map(Object.entries(desktop?.data.ratings??{}))
 function renderWeeklyRating(){
   const week = key('week',dates.week)
   $('#content').insertAdjacentHTML('beforeend',`<section class="week-rating">
@@ -268,7 +268,7 @@ $('#wallet').onclick = ()=>modal(L.nav13,`<div class="stack">
     <tbody>${priorities.map((p,i)=>`<tr><th>${p}</th><td>${rewards.day[i]}</td><td>${rewards.week[i]}</td><td>${rewards.month[i]}</td></tr>`).join('')}</tbody></table>
     <p>${L.journal53}</p></div>`)
 const pictures = [L.journal54,L.journal55,L.journal56,L.journal57,L.journal58,L.journal59]
-const habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)})) : [L.journal60,L.journal61,L.journal62,L.feelings25,L.journal63,L.journal64].map((name,i)=>{
+let habits = desktop ? desktop.data.habits.map(h=>({...h,days:new Set(h.days)})) : [L.journal60,L.journal61,L.journal62,L.feelings25,L.journal63,L.journal64].map((name,i)=>{
   const days = new Set()
   for(let n=-13;n<=0;n++){
     if((n+i*2)%5 && (n-i)%4) days.add(key('day',plusDays(today,n)))

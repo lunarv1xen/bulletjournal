@@ -44,10 +44,25 @@ function restoreDiary(data){
     diary.set(id,{...values,date:new Date(y,m,d,12)})
   }
 }
+let revision=0,saveStatus='',editedDay
+function diaryStatus(id){
+  if(saveStatus===L.diarySaved && id!==editedDay)return L.feelings96
+  return saveStatus||L.feelings96
+}
+function diarySaved(edit,ok){
+  if(edit!==revision)return
+  saveStatus=ok==null?L.diarySaving:ok?L.diarySaved:L.diaryFailed
+  const status=$('#recorded')
+  if(status)status.textContent=diaryStatus(status.dataset.day)
+}
 function saveDiary(id){
-  if(desktop && !locked) send('diary',{id,entry:diary.get(id)??null,reasons:reasons.slice(presetCount)})
+  if(!desktop || locked)return
+  editedDay=id
+  diarySaved(++revision)
+  send('diary',{revision,id,entry:diary.get(id)??null,reasons:reasons.slice(presetCount)})
 }
 function receiveDiary(data){
+  saveStatus=''
   restoreDiary(data)
   if(dialog.open)dialog.close()
   $('#fields').replaceChildren()
@@ -170,7 +185,7 @@ function renderDiary(date){
       <textarea id="thoughts" rows="4" placeholder="${L.feelings70}">${escapeText(entry.note)}</textarea>
       <h3><label for="thanks">${L.feelings71}</label></h3>
       <textarea id="thanks" rows="2" placeholder="${L.feelings72}">${escapeText(entry.thanks||'')}</textarea>
-      <div class="row"><small id="recorded" role="status"></small><button id="erase" class="danger">${L.feelings73}</button></div>
+      <div class="row"><small id="recorded" data-day="${id}" role="status"></small><button id="erase" class="danger">${L.feelings73}</button></div>
     </section>
     <div class="diary-side">
       <div id="support"></div>
@@ -219,7 +234,7 @@ function renderDiary(date){
     }
     $('#results').scrollTop=scroll
     $('#erase').hidden=!diary.has(id)
-    $('#recorded').textContent=desktop?L.feelings96:diary.has(id)?L.feelings97:L.feelings98
+    $('#recorded').textContent=desktop?diaryStatus(id):diary.has(id)?L.feelings97:L.feelings98
   }
   const search=$('#findEntry')
   function update(typing=false){

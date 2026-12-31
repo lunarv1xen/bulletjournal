@@ -109,8 +109,21 @@ else {
       checkReminders()
     })
   }
+  let batch=0,pending
+  window.reminderResult=(id,accepted,mood=true)=>{
+    if(!pending || id!==batch)return
+    const {stamps,messages}=pending
+    pending=null
+    if(!accepted)return
+    if(!mood)delete stamps.mood
+    Object.assign(sent,stamps)
+    if(messages.length)notify(messages.join(' · '))
+    try{localStorage.setItem('remindersSent',JSON.stringify(sent))}
+    catch{notify(L.changes)}
+  }
   function checkReminders(){
-    const now=new Date(),date=key('day',now),messages=[]
+    if(pending && Date.now()-pending.start<30000)return
+    const now=new Date(),date=key('day',now),messages=[],stamps={}
     let locked_date=null
     for(const [section,action,id] of rules){
       if(!schedule[id] || !due(schedule[id],now,sent[id]))continue
@@ -119,15 +132,17 @@ else {
         rated:weeklyRatings.has(key('week',now)),
         habits:habits.map(h=>h.days.has(date)),entry:diary.get(date)
       })
-      sent[id]=now.toDateString()+' '+schedule[id].time
-      localStorage.setItem('remindersSent',JSON.stringify(sent))
       if(!result)continue
+      stamps[id]=now.toDateString()+' '+schedule[id].time
       if(action==='mood' && locked && desktop){
         locked_date=date
       }else messages.push(L[result===true?id:result])
     }
-    if(messages.length)notify(messages.join(' · '))
-    if(desktop && (messages.length||locked_date))send('remind',{messages,locked_date,silent:!!schedule.silent})
+    if(!messages.length&&!locked_date)return
+    pending={stamps,messages,start:Date.now()}
+    batch++
+    if(desktop)send('remind',{batch,messages,locked_date,silent:!!schedule.silent})
+    else window.reminderResult(batch,true)
   }
   window.checkReminders=checkReminders
   if(desktop)send('background',{enabled:activeSchedule(),changed:false,mood:!!schedule.mood?.enabled})

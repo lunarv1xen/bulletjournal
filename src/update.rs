@@ -65,6 +65,7 @@ pub fn install(dir: &Path, version: &str) -> io::Result<()> {
         .env("BJ_EXE", env::current_exe()?)
         .env("BJ_PARENT", process::id().to_string())
         .env("BJ_ERROR", text("updateFailed"))
+        .env("BJ_RECOVERY", text("updateRecovery"))
         .spawn()?;
     Ok(())
 }
@@ -72,6 +73,39 @@ pub fn install(dir: &Path, version: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_wait_is_bounded_even_if_child_stays_alive() {
+        let script = include_str!("update.ps1");
+        let wait = script
+            .split_once("$ready=Join-Path $stage 'ready'")
+            .unwrap()
+            .1
+            .split_once("if ($child.WaitForExit(1000)")
+            .unwrap()
+            .0
+            .replace("60000", "1");
+        let probe = format!(
+            r#"
+            $ready=''
+            $child=New-Object PSObject
+            $child | Add-Member ScriptMethod WaitForExit {{
+                if (++$script:tries -gt 4) {{ exit 2 }}
+                Start-Sleep -Milliseconds 5
+                return $false
+            }}
+            try {{ {wait} }} catch {{ if ($_.Exception.Message -eq 'Startup timeout') {{ exit 0 }} }}
+            exit 1"#
+        );
+        let cmd = helper(Path::new("."), "check").unwrap();
+        assert!(
+            process::Command::new(cmd.get_program())
+                .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
 
     #[test]
     fn invalid_signature_is_rejected_before_download() {

@@ -1,0 +1,20 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const vm=require('node:vm')
+const L=require('../lang/ru-ru.json')
+test('saving indicator ignores earlier edits and shows failure until retry succeeds',()=>{
+  const status={dataset:{day:'2026-11-31'}},edits=[]
+  const ui={base:L,L,desktop:true,$:()=>status,send:(_,edit)=>edits.push(edit)}
+  vm.runInNewContext(require('node:fs').readFileSync(require.resolve('./feelings'),'utf8'),ui)
+  ui.saveDiary('2026-11-30')
+  ui.saveDiary('2026-11-31')
+  assert.ok(status.textContent)
+  ui.diarySaved(edits[0].revision,true)
+  assert.equal(status.textContent,L.diarySaving)
+  ui.diarySaved(edits[1].revision,false)
+  assert.equal(status.textContent,L.diaryFailed)
+  ui.diarySaved(edits[1].revision,true)
+  assert.equal(status.textContent,L.diarySaved)
+  assert.equal(ui.diaryStatus('2026-11-30'),L.feelings96)
+  assert.equal(ui.diaryStatus('2026-11-31'),L.diarySaved)
+})

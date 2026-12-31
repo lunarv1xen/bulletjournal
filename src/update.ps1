@@ -5,6 +5,7 @@ $manifest=Join-Path $env:BJ_CACHE 'update.json'
 $archive=Join-Path $env:BJ_CACHE 'update.zip'
 $install=$env:BJ_MODE -eq 'install'
 $stage=$null
+$child=$null
 $done=@()
 try {
     if (!$install) {
@@ -84,21 +85,28 @@ try {
     }
     $child=Start-Process -FilePath $env:BJ_EXE -WorkingDirectory $folder -ArgumentList "--update-ready=$token" -PassThru
     $ready=Join-Path $stage 'ready'
+    $startup=[Diagnostics.Stopwatch]::StartNew()
     while (![IO.File]::Exists($ready)) {
         if ($child.WaitForExit(200)) { throw 'Startup failed' }
+        if ($startup.ElapsedMilliseconds -ge 60000 -and ![IO.File]::Exists($ready)) { throw 'Startup timeout' }
     }
     if ($child.WaitForExit(1000) -and $child.ExitCode -ne 0) { throw 'Startup failed' }
     Remove-Item -LiteralPath $archive,$manifest -Force -ErrorAction SilentlyContinue
 } catch {
     if (!$install) { exit 1 }
+    $message=$env:BJ_ERROR
     try {
+        if ($child -and !$child.HasExited) { throw 'Still running' }
         foreach ($file in $done) {
             if ([IO.File]::Exists($file.backup)) { [IO.File]::Replace($file.backup,$file.target,($file.backup+'.failed')) }
             else { [IO.File]::Delete($file.target) }
         }
-    } catch { $stage=$null }
+    } catch {
+        $message=$env:BJ_RECOVERY+"`n"+$stage
+        $stage=$null
+    }
     Add-Type -AssemblyName System.Windows.Forms
-    [Windows.Forms.MessageBox]::Show($env:BJ_ERROR,'Bullet Journal') | Out-Null
+    [Windows.Forms.MessageBox]::Show($message,'Bullet Journal') | Out-Null
     exit 1
 } finally {
     if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }

@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs,
     io::{self, Write},
-    path::Path,
+    os::windows::fs::{FileTimesExt, MetadataExt},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 #[derive(Serialize, Deserialize)]
@@ -141,12 +143,14 @@ impl Journal {
     }
 
     pub fn load(path: &Path) -> io::Result<Self> {
-        let bytes = match fs::read(path) {
-            Ok(data) => data,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(e),
-        };
-        let mut journal: Self = serde_json::from_slice(&bytes)?;
+        match Self::read(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            other => other,
+        }
+    }
+
+    fn read(path: &Path) -> io::Result<Self> {
+        let mut journal: Self = serde_json::from_slice(&fs::read(path)?)?;
         if !journal.data.valid() || !journal.timer.valid() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -159,19 +163,67 @@ impl Journal {
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        let tmp = path.with_extension("tmp");
-        let mut out = fs::File::create(&tmp)?;
-        out.write_all(&serde_json::to_vec(self)?)?;
-        out.sync_all()?;
-        drop(out);
-        fs::rename(tmp, path)?;
+        self.write(path, None)?;
         backup(path);
         Ok(())
+    }
+
+    fn write(&self, path: &Path, created: Option<SystemTime>) -> io::Result<()> {
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let mut out = fs::File::create_new(&tmp)?;
+        let result = (|| {
+            out.write_all(&serde_json::to_vec(self)?)?;
+            if let Some(time) = created {
+                out.set_times(fs::FileTimes::new().set_created(time))?;
+            }
+            out.sync_all()?;
+            drop(out);
+            fs::rename(&tmp, path)
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(tmp);
+        }
+        result
+    }
+
+    pub fn restore(
+        &self,
+        path: &Path,
+        name: &str,
+        code: &str,
+        mood: bool,
+    ) -> io::Result<(Self, Option<crate::diary::Entries>)> {
+        let copies = backups(path)?;
+        let selected = copies
+            .iter()
+            .find(|b| b.name == name)
+            .ok_or(io::ErrorKind::NotFound)?;
+        let mut next = Self::read(&selected.path)?;
+        if (self.diary.locked || next.diary.locked) && code.is_empty() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        if !self.diary.locked && !next.diary.locked && !code.is_empty() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let opened = next.diary.open(if next.diary.locked { code } else { "" })?;
+        next.diary = crate::diary::Diary::seal(&opened, code, mood)?;
+        let mut stamp = millis(SystemTime::now());
+        while copies.iter().any(|b| b.safety && b.id == stamp) {
+            stamp += 1;
+        }
+        let safety = selected
+            .path
+            .with_file_name(format!("restore-{stamp}.json"));
+        self.write(&safety, None)?;
+        next.write(path, None)?;
+        for old in copies.iter().filter(|b| b.safety) {
+            let _ = fs::remove_file(&old.path);
+        }
+        Ok((next, code.is_empty().then_some(opened)))
     }
 }
 
 pub fn backup(path: &Path) {
-    use std::time::{SystemTime, UNIX_EPOCH};
     static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if path.file_name() != Some(std::ffi::OsStr::new("journal.json")) || !path.exists() {
         return;
@@ -187,35 +239,90 @@ pub fn backup(path: &Path) {
 }
 
 fn snapshot(path: &Path, day: u64) -> io::Result<()> {
-    let folder = path.with_file_name("Backups");
+    let folder = backup_folder(path)?;
     let target = folder.join(format!("journal-{day}.json"));
     if target.try_exists()? {
         return Ok(());
     }
-    fs::create_dir_all(&folder)?;
-    let tmp = target.with_extension("tmp");
-    fs::copy(path, &tmp)?;
-    Journal::load(&tmp)?;
-    fs::rename(tmp, &target)?;
-    let mut copies = Vec::new();
-    for file in fs::read_dir(&folder)? {
-        let file = file?;
-        if let Some(name) = file.file_name().to_str()
-            && let Some(n) = name
-                .strip_prefix("journal-")
-                .and_then(|s| s.strip_suffix(".json"))
-                .and_then(|s| s.parse::<u64>().ok())
-            && name == format!("journal-{n}.json")
-            && file.file_type()?.is_file()
-        {
-            copies.push((n, file.path()));
-        }
-    }
-    copies.sort_unstable();
-    for (_, old) in copies.iter().take(copies.len().saturating_sub(7)) {
-        fs::remove_file(old)?;
+    Journal::read(path)?.write(&target, None)?;
+    let mut daily: Vec<_> = backups(path)?.into_iter().filter(|b| !b.safety).collect();
+    daily.sort_unstable_by_key(|b| b.id);
+    for old in daily.iter().take(daily.len().saturating_sub(7)) {
+        fs::remove_file(&old.path)?;
     }
     Ok(())
+}
+
+fn backup_folder(path: &Path) -> io::Result<PathBuf> {
+    let folder = path.with_file_name("Backups");
+    fs::create_dir_all(&folder)?;
+    if folder.symlink_metadata()?.file_attributes() & 0x400 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(folder)
+}
+
+#[derive(Serialize)]
+pub struct Backup {
+    name: String,
+    created: u64,
+    safety: bool,
+    #[serde(skip)]
+    path: PathBuf,
+    #[serde(skip)]
+    id: u64,
+}
+
+fn millis(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+pub fn backups(path: &Path) -> io::Result<Vec<Backup>> {
+    let mut copies = Vec::new();
+    for file in fs::read_dir(backup_folder(path)?)? {
+        let file = file?;
+        if let Some(name) = file.file_name().to_str()
+            && let Some((kind, number)) = name.strip_suffix(".json").and_then(|s| s.split_once('-'))
+            && matches!(kind, "journal" | "restore")
+            && let Ok(id) = number.parse::<u64>()
+            && number == id.to_string()
+            && file.file_type()?.is_file()
+        {
+            let safety = kind == "restore";
+            let created = if safety {
+                id
+            } else {
+                millis(file.metadata()?.created()?)
+            };
+            copies.push(Backup {
+                name: name.into(),
+                created,
+                safety,
+                path: file.path(),
+                id,
+            });
+        }
+    }
+    copies.sort_unstable_by_key(|b| std::cmp::Reverse(b.created));
+    Ok(copies)
+}
+
+pub fn protect_backups(path: &Path, pin: &str) -> io::Result<()> {
+    let mut result = Ok(());
+    for copy in backups(path)? {
+        let protect = || {
+            let mut j = Journal::read(&copy.path)?;
+            if j.diary.locked {
+                return Ok(());
+            }
+            j.diary = crate::diary::Diary::seal(&j.diary.open("")?, pin, false)?;
+            j.write(&copy.path, Some(copy.path.metadata()?.created()?))
+        };
+        result = result.and(protect());
+    }
+    result
 }
 
 #[cfg(test)]
@@ -253,6 +360,67 @@ mod tests {
         assert!(j.accepts(&j.data));
         j.data.pets.friends[0].shown = Some(6);
         assert!(!j.data.valid());
+    }
+
+    #[test]
+    fn older_copies_gain_pin_and_restore_can_be_undone() {
+        let dir = std::env::temp_dir().join(format!("bj-restore-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("test.json");
+        let mut j = Journal::default();
+        let mut entries = crate::diary::Entries::default();
+        entries.reasons.push("Example".into());
+        j.diary = crate::diary::Diary::seal(&entries, "", false).unwrap();
+        j.save(&path).unwrap();
+        snapshot(&path, 4).unwrap();
+        let old = backups(&path).unwrap().pop().unwrap();
+        j.data.theme = 3;
+        j.diary = crate::diary::Diary::seal(&entries, "0123", false).unwrap();
+        j.save(&path).unwrap();
+        protect_backups(&path, "0123").unwrap();
+        assert_eq!(backups(&path).unwrap()[0].created, old.created);
+        let copy = Journal::read(&dir.join("Backups").join(&old.name)).unwrap();
+        assert!(copy.diary.open("").is_err());
+        assert_eq!(copy.diary.open("0123").unwrap().reasons, ["Example"]);
+        assert!(j.restore(&path, &old.name, "9999", false).is_err());
+        assert_eq!(Journal::read(&path).unwrap().data.theme, 3);
+        let (restored, _) = j.restore(&path, &old.name, "0123", false).unwrap();
+        assert!(restored.diary.locked);
+        assert_eq!(Journal::read(&path).unwrap().data.theme, 0);
+        let undo = backups(&path)
+            .unwrap()
+            .into_iter()
+            .find(|b| b.safety)
+            .unwrap();
+        restored.restore(&path, &undo.name, "0123", false).unwrap();
+        assert_eq!(Journal::read(&path).unwrap().data.theme, 3);
+        assert_eq!(backups(&path).unwrap().len(), 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn restore_rejects_missing_invalid_and_unlisted_files() {
+        let dir = std::env::temp_dir().join(format!("bj-invalid-{}", std::process::id()));
+        let folder = dir.join("Backups");
+        fs::create_dir_all(&folder).unwrap();
+        let path = dir.join("test.json");
+        let j = Journal::default();
+        j.save(&path).unwrap();
+        let original = fs::read(&path).unwrap();
+        fs::write(folder.join("journal-1.json"), "{").unwrap();
+        fs::copy(&path, folder.join("other.json")).unwrap();
+        assert!(protect_backups(&path, "1234").is_err());
+        for name in [
+            "journal-1.json",
+            "journal-2.json",
+            "../test.json",
+            "other.json",
+        ] {
+            assert!(j.restore(&path, name, "", false).is_err());
+            assert_eq!(fs::read(&path).unwrap(), original);
+        }
+        assert_eq!(backups(&path).unwrap().len(), 1);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

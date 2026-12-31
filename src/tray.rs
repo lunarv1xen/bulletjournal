@@ -158,13 +158,11 @@ pub fn remove(hwnd: HWND) {
         Shell_NotifyIconW(NIM_DELETE, &data(hwnd));
     }
 }
-pub fn notify(hwnd: HWND, message: &str, silent: bool) {
+pub fn notify(hwnd: HWND, message: &str, silent: bool) -> bool {
     let mut item = data(hwnd);
     item.uFlags = NIF_INFO;
     item.dwInfoFlags = NIIF_INFO | if silent { NIIF_NOSOUND } else { 0 };
     copy(&mut item.szInfoTitle, "Bullet Journal");
     copy(&mut item.szInfo, message);
-    unsafe {
-        Shell_NotifyIconW(NIM_MODIFY, &item);
-    }
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &item) != 0 }
 }

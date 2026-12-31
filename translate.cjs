@@ -10,7 +10,7 @@ for(const [key,value] of Object.entries(L)){
   assert(typeof value==='string' && value.trim() && !/[<>"]/.test(value),key)
   assert.deepEqual(value.match(/\{[^}]*\}/g)?.sort(),base[key].match(/\{[^}]*\}/g)?.sort(),key)
 }
-for(const file of ['Превью.html',...['journal','timer','shop','feelings','reminders','updates'].map(n=>`preview/${n}.js`)]){
+for(const file of ['Превью.html',...['journal','timer','shop','feelings','reminders','backups','updates'].map(n=>`preview/${n}.js`)]){
   const source=fs.readFileSync(file,'utf8')
   for(const [,key] of source.matchAll(/(?:\bL\.|\bbase\.|\{\{)(\w+)/g))assert(Object.hasOwn(L,key),key)
 }

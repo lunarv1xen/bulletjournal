@@ -180,6 +180,7 @@ let settingsDraft
 $('#settings').onclick = ()=>{
   modal(L.nav9,`<div class="stack"><button id="colors" class="option">${L.nav14} ${icon('palette')}</button>
     <button id="open-reminders" class="option">${L.reminders} ${icon('right')}</button>
+    ${desktop?`<button id="backups" class="option">${L.backups} ${icon('right')}</button>`:''}
     ${desktop?`<button id="updates" class="option">${L.updates} <small>v${desktop.version}</small></button>`:''}
     <form>
       <fieldset><legend><strong>${L.timer21}</strong></legend>
@@ -206,7 +207,10 @@ $('#settings').onclick = ()=>{
   }
   $('#colors').onclick = open(themesModal)
   $('#open-reminders').onclick = open(window.reminderSettings)
-  if(desktop)$('#updates').onclick=open(showUpdates)
+  if(desktop){
+    $('#backups').onclick=open(showBackups)
+    $('#updates').onclick=open(showUpdates)
+  }
   onSave(()=>{
     active = pets.find(p=>p.id===$('input[name=pet]:checked').value)
     save()
