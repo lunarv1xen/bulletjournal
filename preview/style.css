@@ -45,6 +45,11 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 #theme{color:#665786}
 #theme svg{width:23px;height:23px}
 #timer[data-pet=fini]{--scene:url(../assets/valley-fini.png)}
+#timer[data-pet=yuki]{--scene:url(../art/memories-3-0.png)}
+#timer[data-pet=bunya]{--scene:url(../art/memories-4-0.png)}
+#timer[data-pet=bul]{--scene:url(../art/memories-5-0.png)}
+#timer[data-pet=lumi]{--scene:url(../art/memories-6-0.png)}
+#timer[data-pet=pufi]{--scene:url(../art/memories-7-0.png)}
 #timer[data-pet=ponchik]{--scene:url(../assets/valley-ponchik.png)}
 #timer{--scene:url(../assets/valley.png);background:linear-gradient(90deg,#f3ecffeb,#f2e9ffac 28%,transparent 55%),var(--scene) 50% 63% /cover;border-radius:26px;box-shadow:var(--shade);position:relative;display:flex;flex-direction:column;align-items:start;justify-content:center;padding:24px clamp(28px,3.5vw,60px);aspect-ratio:3.26;min-height:254px;max-height:352px;margin-bottom:var(--gap)}
 #phase{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px 8px 13px;background:#ffffffda;border-radius:24px;color:#7042c4;font-size:15px;font-weight:840;box-shadow:0 2px 8px #6032990a}
@@ -129,7 +134,6 @@ dialog:has(#months){width:min(850px,95vw)}
 .month button{padding:3px;height:32px}
 .month button svg{width:26px;height:26px}
 .season{position:absolute;right:6%;top:6%;font-size:36px}
-.decor{font-size:clamp(36px,4vw,70px)}
 .mini{width:42px;font-size:30px}
 @media print{
   body:has(#printout:not(:empty))>*:not(#printout){display:none!important}

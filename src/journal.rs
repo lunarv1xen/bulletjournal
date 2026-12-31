@@ -59,7 +59,17 @@ struct Pet {
 #[derive(Serialize, Deserialize, Default)]
 struct Pets {
     active: usize,
-    friends: [Pet; 3],
+    #[serde(deserialize_with = "friends")]
+    friends: [Pet; 8],
+}
+
+fn friends<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[Pet; 8], D::Error> {
+    let mut pets = Vec::<Pet>::deserialize(d)?;
+    if pets.len() == 3 {
+        pets.resize_with(8, Pet::default);
+    }
+    pets.try_into()
+        .map_err(|_| serde::de::Error::custom("friends"))
 }
 
 impl Pets {
@@ -417,6 +427,18 @@ pub fn protect_backups(path: &Path, pin: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn three_friends_expand_without_losing_purchases() {
+        let mut old = serde_json::to_value(Pets::default()).unwrap();
+        old["friends"].as_array_mut().unwrap().truncate(3);
+        old["friends"][2]["counts"][7] = 1.into();
+        let pets: Pets = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(pets.friends.len(), 8);
+        assert_eq!(pets.spent(), 55);
+        old["friends"].as_array_mut().unwrap().pop();
+        assert!(serde_json::from_value::<Pets>(old).is_err());
+    }
 
     #[test]
     fn legacy_journal_and_pet_purchases() {

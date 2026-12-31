@@ -277,7 +277,7 @@ function renderDiary(date){
   function support(){
     const lines=[L.feelings99,L.feelings100,L.feelings101,L.feelings102,L.feelings103,L.feelings104,L.feelings105,L.feelings106,L.feelings107,L.feelings108,L.feelings109,L.feelings110]
     const index=entry.emotions.find(i=>i>=5)??entry.emotions[0]
-    const hello={moti:L.feelings111,fini:L.feelings112,ponchik:L.feelings113}[active.id]
+    const hello=stories[active.id].support??{moti:L.feelings111,fini:L.feelings112,ponchik:L.feelings113}[active.id]
     $('#support').innerHTML=`${portrait(active,index==null||index>=5?'sleep':'happy')}<div><b>${active.name} ${icon('heart')}</b><p role="status">${index==null?hello+L.feelings114:lines[index]}</p></div>`
   }
   function scores(){

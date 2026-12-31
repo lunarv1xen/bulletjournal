@@ -1,7 +1,12 @@
 const pets = [
   ['moti',L.shop1,L.shop2,L.shop3],
   ['fini',L.shop4,L.shop5,L.shop6],
-  ['ponchik',L.shop7,L.shop8,L.shop9]
+  ['ponchik',L.shop7,L.shop8,L.shop9],
+  ['yuki',L.yukiName,L.yukiKind,L.yukiHello],
+  ['bunya',L.bunyaName,L.bunyaKind,L.bunyaHello],
+  ['bul',L.bulName,L.bulKind,L.bulHello],
+  ['lumi',L.lumiName,L.lumiKind,L.lumiHello],
+  ['pufi',L.pufiName,L.pufiKind,L.pufiHello]
 ].map(([id,name,kind,hello])=>({id,name,kind,hello,owned:new Map()}))
 let active = pets[0]
 let previewAll=false
@@ -44,17 +49,47 @@ const stories={
       L.shop47,
       L.shop48
     ]
+  },
+  yuki:{
+    favorite:4,place:L.yukiPlace,photos:[L.yukiPhoto1,L.yukiPhoto2],
+    from:L.yukiFrom,welcome:L.yukiWelcome,support:L.yukiSupport,
+    pats:[L.yukiPat1,L.yukiPat2,L.yukiPat3],
+    lines:[L.yukiStory0,L.yukiStory1,L.yukiStory2,L.yukiStory3,L.yukiStory4,L.yukiStory5,L.yukiStory6]
+  },
+  bunya:{
+    favorite:6,place:L.bunyaPlace,photos:[L.bunyaPhoto1,L.bunyaPhoto2],
+    from:L.bunyaFrom,welcome:L.bunyaWelcome,support:L.bunyaSupport,
+    pats:[L.bunyaPat1,L.bunyaPat2,L.bunyaPat3],
+    lines:[L.bunyaStory0,L.bunyaStory1,L.bunyaStory2,L.bunyaStory3,L.bunyaStory4,L.bunyaStory5,L.bunyaStory6]
+  },
+  bul:{
+    favorite:1,place:L.bulPlace,photos:[L.bulPhoto1,L.bulPhoto2],
+    from:L.bulFrom,welcome:L.bulWelcome,support:L.bulSupport,
+    pats:[L.bulPat1,L.bulPat2,L.bulPat3],
+    lines:[L.bulStory0,L.bulStory1,L.bulStory2,L.bulStory3,L.bulStory4,L.bulStory5,L.bulStory6]
+  },
+  lumi:{
+    favorite:3,place:L.lumiPlace,photos:[L.lumiPhoto1,L.lumiPhoto2],
+    from:L.lumiFrom,welcome:L.lumiWelcome,support:L.lumiSupport,
+    pats:[L.lumiPat1,L.lumiPat2,L.lumiPat3],
+    lines:[L.lumiStory0,L.lumiStory1,L.lumiStory2,L.lumiStory3,L.lumiStory4,L.lumiStory5,L.lumiStory6]
+  },
+  pufi:{
+    favorite:7,place:L.pufiPlace,photos:[L.pufiPhoto1,L.pufiPhoto2],
+    from:L.pufiFrom,welcome:L.pufiWelcome,support:L.pufiSupport,
+    pats:[L.pufiPat1,L.pufiPat2,L.pufiPat3],
+    lines:[L.pufiStory0,L.pufiStory1,L.pufiStory2,L.pufiStory3,L.pufiStory4,L.pufiStory5,L.pufiStory6]
   }
 }
 const gifts = [
-  [L.shop49,15,L.shop50,L.shop51,L.shop52],
-  [L.shop53,25,L.shop54,L.shop55,L.shop56],
-  [L.shop57,35,L.shop58,L.shop59,L.shop60],
-  [L.shop61,45,L.shop62,L.shop63,L.shop64],
-  [L.shop65,60,L.shop66,L.shop67,L.shop68],
-  [L.shop69,75,L.shop70,L.shop71,L.shop72],
-  [L.plant,40,L.plant1,L.plant2,L.plant3],
-  [L.clockGift,55,L.clock1,L.clock2,L.clock3]
+  [L.shop49,15,L.shop50,L.shop51,L.shop52,L.yukiGift0,L.bunyaGift0,L.bulGift0,L.lumiGift0,L.pufiGift0],
+  [L.shop53,25,L.shop54,L.shop55,L.shop56,L.yukiGift1,L.bunyaGift1,L.bulGift1,L.lumiGift1,L.pufiGift1],
+  [L.shop57,35,L.shop58,L.shop59,L.shop60,L.yukiGift2,L.bunyaGift2,L.bulGift2,L.lumiGift2,L.pufiGift2],
+  [L.shop61,45,L.shop62,L.shop63,L.shop64,L.yukiGift3,L.bunyaGift3,L.bulGift3,L.lumiGift3,L.pufiGift3],
+  [L.shop65,60,L.shop66,L.shop67,L.shop68,L.yukiGift4,L.bunyaGift4,L.bulGift4,L.lumiGift4,L.pufiGift4],
+  [L.shop69,75,L.shop70,L.shop71,L.shop72,L.yukiGift5,L.bunyaGift5,L.bulGift5,L.lumiGift5,L.pufiGift5],
+  [L.plant,40,L.plant1,L.plant2,L.plant3,L.yukiGift6,L.bunyaGift6,L.bulGift6,L.lumiGift6,L.pufiGift6],
+  [L.clockGift,55,L.clock1,L.clock2,L.clock3,L.yukiGift7,L.bunyaGift7,L.bulGift7,L.lumiGift7,L.pufiGift7]
 ].map(([name,cost,...lines],id)=>{
   const price=globalThis.journalApp?.prices[id] ?? cost
   return {name,price,points:price/5,lines,id}
@@ -113,12 +148,15 @@ function album(index){
   const unlocked=previewAll?6:friendship(active).level
   const photo=[2,5].indexOf(index)
   const card=[1,3,4].indexOf(index)
-  const title=photo>=0?story.photos[photo]:index===6?story.place:index===0?L.shop73:`${L.shop79} ${[L.shop1,L.shop4,L.shop80][row]}`
+  const title=photo>=0?story.photos[photo]:index===6?story.place:index===0?L.shop73:`${L.shop79} ${story.from??[L.shop1,L.shop4,L.shop80][row]}`
   modal(L.shop81,`<div class="stack scrapbook">
     <div class="chapters">${levels.map((name,i)=>`<button aria-label="${i+1}. ${name}" ${i>unlocked?'disabled':''} aria-pressed="${i===index}" title="${name}">${i+1}</button>`).join('')}</div>
     <div class="keepsake">
       ${photo>=0?`<img class="photo" src="art/memories-${row}-${photo}.png" alt="${title}">`:
-      card>=0?`<div class="card-art" style="background-position:${card*50}% ${row*50}%"></div>`:
+      card>=0&&row<3?`<div class="card-art" style="background-position:${card*50}% ${row*50}%"></div>`:
+      card>=0?`<div class="postcard" style="background-image:url(art/room.png)">
+        ${card===1?giftImage(gifts[story.favorite],'petpic'):portrait(active,card===0?'happy':'sleep')}
+      </div>`:
       `<div class="postcard" style="background-image:url(art/${index===6?'worlds-'+row+'-0':'room'}.png)">
         ${index===6?'':portrait(active,'happy')}
       </div>`}
@@ -140,8 +178,7 @@ function album(index){
   }
 }
 function giftImage(g,cls=''){
-  if(g.id<6)return `<img class="${cls}" src="art/gifts-${g.id}.png" alt="${g.name}">`
-  return `<span class="decor ${cls}" role="img" aria-label="${g.name}">${g.id===6?'🪴':'🕰️'}</span>`
+  return `<img class="${cls}" src="art/gifts-${g.id}.png" alt="${g.name}">`
 }
 function renderShop(state,status,daily){
   const shown=active.shown
@@ -150,7 +187,7 @@ function renderShop(state,status,daily){
   const story=stories[active.id]
   const available=previewAll?6:level
   const secret=available===6 && active.secret
-  const greeting=level>=3 ? [
+  const greeting=level>=3 ? story.welcome??[
     L.shop90,
     L.shop91,
     L.shop92

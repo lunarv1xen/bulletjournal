@@ -2,8 +2,8 @@ const assert = require('node:assert/strict')
 global.L = require('../lang/ru-ru.json')
 const { pets, gifts, give, coinsLeft, friendship, pointsFor, stories, petData, restorePets } = require('./shop')
 
-assert.equal(pets.length,3)
-assert.equal(new Set(gifts.flatMap(g=>g.lines)).size,24)
+assert.equal(pets.length,8)
+assert.equal(new Set(gifts.flatMap(g=>g.lines)).size,64)
 const [moti,fini,ponchik]=pets
 const lamp=gifts[5]
 assert.deepEqual(gifts.map(g=>g.points),[3,5,7,9,12,15,8,11])
@@ -25,7 +25,7 @@ assert.equal(coinsLeft(3000),450)
 for(const [i,pet] of pets.entries()){
   assert.equal(stories[pet.id].lines.length,7)
   assert.equal(gifts.filter(g=>pointsFor(pet,g)>g.points).length,1)
-  const favorite=gifts[[0,2,5][i]]
+  const favorite=gifts[[0,2,5,4,6,1,3,7][i]]
   assert.equal(pointsFor(pet,favorite),favorite.points+3)
 }
 assert.ok(give(ponchik,lamp,3000))
