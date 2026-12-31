@@ -36,11 +36,22 @@ pub enum Track {
     File,
 }
 
-pub const PRICES: [u64; 6] = [15, 25, 35, 45, 60, 75];
+pub const PRICES: [u64; 8] = [15, 25, 35, 45, 60, 75, 40, 55];
+
+fn gift_counts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 8], D::Error> {
+    let mut counts = Vec::<u32>::deserialize(d)?;
+    if counts.len() == 6 {
+        counts.resize(8, 0);
+    }
+    counts
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("gift counts"))
+}
 
 #[derive(Serialize, Deserialize, Default)]
 struct Pet {
-    counts: [u32; 6],
+    #[serde(deserialize_with = "gift_counts")]
+    counts: [u32; 8],
     shown: Option<usize>,
     secret: bool,
 }
@@ -186,12 +197,48 @@ impl Journal {
         result
     }
 
+    pub fn change_pin(&mut self, path: &Path, old: &str, new: &str, mood: bool) -> io::Result<()> {
+        if !self.diary.locked
+            || new.len() != 4
+            || !new.bytes().all(|c| c.is_ascii_digit())
+            || old == new
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let sealed = crate::diary::Diary::seal(&self.diary.open(old)?, new, mood)?;
+        recover_pin(path)?;
+        let pending = path.with_file_name("PinPending");
+        fs::create_dir(&pending)?;
+        let result = (|| {
+            for copy in backups(path)? {
+                let mut j = Self::read(&copy.path)?;
+                let opened = j.diary.open(if j.diary.locked { old } else { "" })?;
+                j.diary = crate::diary::Diary::seal(&opened, new, false)?;
+                let created = copy.path.metadata()?.created()?;
+                fs::rename(&copy.path, pending.join(copy.name))?;
+                j.write(&copy.path, Some(created))?;
+            }
+            fs::rename(path, pending.join("current.json"))?;
+            let previous = std::mem::replace(&mut self.diary, sealed);
+            self.write(path, None)
+                .and_then(|_| fs::rename(&pending, path.with_file_name("PinDone")))
+                .inspect_err(|_| self.diary = previous)
+        })();
+        if result.is_err() {
+            recover_pin(path)?
+        } else {
+            let _ = fs::remove_dir_all(path.with_file_name("PinDone"));
+        }
+        result
+    }
+
     pub fn restore(
         &self,
         path: &Path,
         name: &str,
         code: &str,
         mood: bool,
+        recovering: bool,
     ) -> io::Result<(Self, Option<crate::diary::Entries>)> {
         let copies = backups(path)?;
         let selected = copies
@@ -214,13 +261,55 @@ impl Journal {
         let safety = selected
             .path
             .with_file_name(format!("restore-{stamp}.json"));
-        self.write(&safety, None)?;
+        if recovering {
+            let damaged = path.with_file_name(format!("damaged-{stamp}.json"));
+            let mut out = fs::File::create_new(damaged)?;
+            io::copy(&mut fs::File::open(path)?, &mut out)?;
+            out.sync_all()?;
+        } else {
+            self.write(&safety, None)?;
+        }
         next.write(path, None)?;
-        for old in copies.iter().filter(|b| b.safety) {
+        for old in copies.iter().filter(|b| b.safety && !recovering) {
             let _ = fs::remove_file(&old.path);
         }
         Ok((next, code.is_empty().then_some(opened)))
     }
+}
+
+pub fn recover_pin(path: &Path) -> io::Result<()> {
+    let done = path.with_file_name("PinDone");
+    if done.try_exists()? && done.join("current.json").is_file() {
+        fs::remove_dir_all(done)?;
+    }
+    let pending = path.with_file_name("PinPending");
+    if !pending.try_exists()? {
+        return Ok(());
+    }
+    if pending.symlink_metadata()?.file_attributes() & 0x400 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    let folder = backup_folder(path)?;
+    for file in fs::read_dir(&pending)? {
+        let file = file?;
+        let name = file.file_name();
+        let n = name.to_str().ok_or(io::ErrorKind::InvalidData)?;
+        if !file.file_type()?.is_file()
+            || !(n == "current.json"
+                || (n.starts_with("restore-") || n.starts_with("journal-")) && n.ends_with(".json"))
+        {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        fs::rename(
+            file.path(),
+            if n == "current.json" {
+                path.to_owned()
+            } else {
+                folder.join(name)
+            },
+        )?;
+    }
+    fs::remove_dir(pending)
 }
 
 pub fn backup(path: &Path) {
@@ -363,6 +452,35 @@ mod tests {
     }
 
     #[test]
+    fn rotation_verifies_the_old_pin_and_recovers_interrupted_changes() {
+        let dir = std::env::temp_dir().join(format!("bj-pin-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("test.json");
+        let mut j = Journal {
+            diary: crate::diary::Diary::seal(&Default::default(), "1234", false).unwrap(),
+            ..Default::default()
+        };
+        j.save(&path).unwrap();
+        snapshot(&path, 1).unwrap();
+        assert!(j.change_pin(&path, "0000", "2222", false).is_err());
+        j.change_pin(&path, "1234", "2222", false).unwrap();
+        for file in [path.clone(), dir.join("Backups/journal-1.json")] {
+            let d = Journal::read(&file).unwrap().diary;
+            assert!(d.open("1234").is_err());
+            assert!(d.open("2222").is_ok());
+        }
+        fs::create_dir(dir.join("PinPending")).unwrap();
+        fs::rename(
+            dir.join("Backups/journal-1.json"),
+            dir.join("PinPending/journal-1.json"),
+        )
+        .unwrap();
+        recover_pin(&path).unwrap();
+        assert!(dir.join("Backups/journal-1.json").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn older_copies_gain_pin_and_restore_can_be_undone() {
         let dir = std::env::temp_dir().join(format!("bj-restore-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
@@ -382,9 +500,9 @@ mod tests {
         let copy = Journal::read(&dir.join("Backups").join(&old.name)).unwrap();
         assert!(copy.diary.open("").is_err());
         assert_eq!(copy.diary.open("0123").unwrap().reasons, ["Example"]);
-        assert!(j.restore(&path, &old.name, "9999", false).is_err());
+        assert!(j.restore(&path, &old.name, "9999", false, false).is_err());
         assert_eq!(Journal::read(&path).unwrap().data.theme, 3);
-        let (restored, _) = j.restore(&path, &old.name, "0123", false).unwrap();
+        let (restored, _) = j.restore(&path, &old.name, "0123", false, false).unwrap();
         assert!(restored.diary.locked);
         assert_eq!(Journal::read(&path).unwrap().data.theme, 0);
         let undo = backups(&path)
@@ -392,7 +510,9 @@ mod tests {
             .into_iter()
             .find(|b| b.safety)
             .unwrap();
-        restored.restore(&path, &undo.name, "0123", false).unwrap();
+        restored
+            .restore(&path, &undo.name, "0123", false, false)
+            .unwrap();
         assert_eq!(Journal::read(&path).unwrap().data.theme, 3);
         assert_eq!(backups(&path).unwrap().len(), 2);
         fs::remove_dir_all(dir).unwrap();
@@ -416,7 +536,7 @@ mod tests {
             "../test.json",
             "other.json",
         ] {
-            assert!(j.restore(&path, name, "", false).is_err());
+            assert!(j.restore(&path, name, "", false, false).is_err());
             assert_eq!(fs::read(&path).unwrap(), original);
         }
         assert_eq!(backups(&path).unwrap().len(), 1);

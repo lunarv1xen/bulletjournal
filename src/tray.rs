@@ -61,6 +61,13 @@ pub fn startup(enabled: bool) -> bool {
 }
 
 pub fn install(hwnd: HWND, proxy: EventLoopProxy<Command>) -> bool {
+    #[link(name = "wtsapi32", kind = "raw-dylib")]
+    unsafe extern "system" {
+        fn WTSRegisterSessionNotification(hwnd: HWND, flags: u32) -> i32;
+    }
+    unsafe {
+        WTSRegisterSessionNotification(hwnd, 0);
+    }
     EVENTS.with(|slot| slot.set(proxy).is_ok())
         && unsafe {
             let restart = RegisterWindowMessageW(w!("TaskbarCreated"));
@@ -112,6 +119,8 @@ unsafe extern "system" fn callback(
             },
             _ => return 0,
         }
+    } else if msg == 0x02b1 && wp == 7 {
+        Command::AutoLock
     } else if restart != 0 && msg as usize == restart {
         Command::RestoreTray
     } else {

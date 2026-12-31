@@ -62,6 +62,8 @@ function saveDiary(id){
   send('diary',{revision,id,entry:diary.get(id)??null,reasons:reasons.slice(presetCount)})
 }
 function receiveDiary(data){
+  offerUndo()
+  $('#printout').replaceChildren()
   saveStatus=''
   restoreDiary(data)
   if(dialog.open)dialog.close()
@@ -124,12 +126,20 @@ function showSummary(){
     const values=entries.map(e=>e[field]).filter(Number.isFinite)
     return values.length?(values.reduce((a,b)=>a+b)/values.length).toLocaleString(L.locale,{maximumFractionDigits:1}):'—'
   }
+  const grouped=new Map()
+  for(const t of tasks)if(t.period==='day'){
+    if(!grouped.has(t.date))grouped.set(t.date,[])
+    grouped.get(t.date).push(t)
+  }
   const ranked=feelings.map(([face,name],i)=>{
     const related=entries.filter(e=>e.emotions.includes(i))
     const counts=new Map()
     for(const e of related)for(const r of e.causes)counts.set(r,(counts.get(r)||0)+1)
     const tags=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>`${escapeText(reasonName(r))} · ${n}`).join('　')
-    return {face,name,tags,n:related.length}
+    const sleep=related.map(e=>e.hours).filter(Number.isFinite)
+    const plans=related.flatMap(e=>grouped.get(diaryKey(e.date))||[])
+    const info=[sleep.length?`${(sleep.reduce((a,b)=>a+b)/sleep.length).toLocaleString(L.locale,{maximumFractionDigits:1})}${L.feelings50}`:'—',`${completed(plans)}/${plans.length}`].join(' · ')
+    return {face,name,tags,info,n:related.length}
   }).filter(r=>r.n).sort((a,b)=>b.n-a.n)
   $('#diaryBody').innerHTML=`<section class="sheet overview">
     <div class="row"><h2>${shortDate(days[0])} — ${shortDate(today)}</h2>
@@ -147,6 +157,16 @@ function showSummary(){
     <h3>${L.feelings56}</h3>
     ${ranked.map(r=>`<div class="trend">${r.face}<strong>${r.name}</strong><progress value="${r.n}" max="${entries.length}"></progress><b>${r.n}</b><span>${r.tags||L.feelings57}</span></div>`).join('')||`<p class="hint">${L.feelings58}</p>`}
     <p class="hint">${L.feelings59}</p>
+    <h3>${L.insights}</h3>
+    ${ranked.map(r=>`<p>${r.name} · ${r.info}</p>`).join('')}
+    <h3>${L.totals}</h3>
+    ${[monday(today),new Date(today.getFullYear(),today.getMonth(),1,12)].map((start,i)=>{
+      const ids=new Set()
+      for(let d=start;d<=today;d=plusDays(d,1))ids.add(diaryKey(d))
+      const plans=tasks.filter(t=>ids.has(t.date)&&(t.period==='day'||t.period===(i?'month':'week')))
+      return `<p><b>${shortDate(start)} — ${shortDate(today)}</b><br>${L.doneTotal}: ${completed(plans)}/${plans.length} · ${L.habitTotal}: ${habits.reduce((n,h)=>n+[...ids].filter(k=>h.days.has(k)).length,0)} · ${L.diaryTotal}: ${[...ids].filter(k=>diary.has(k)).length}</p>`
+    }).join('')}
+    <p>${L.awards}: ${[7,30,100,365].map(n=>`${diary.size>=n?'✓':'○'} ${n}`).join(' · ')}</p>
   </section>`
   document.querySelectorAll('.range button').forEach((b,i)=>b.onclick=()=>{period=i?30:7;showSummary()})
   document.querySelectorAll('.timeline button').forEach((b,i)=>b.onclick=()=>selectDay(days[i]))
@@ -160,6 +180,9 @@ function renderDiary(date){
   }
   const toolbar=`<div class="diary-tools"><div><button id="writeDay" aria-pressed="${!period}">${L.feelings63}</button><button id="summary" aria-pressed="${!!period}">${icon('bars')} ${L.feelings64}</button></div><button id="lock">${icon('padlock')} ${L.feelings35}</button></div>`
   $('#content').innerHTML=toolbar+'<div id="diaryBody"></div>'
+  $('.diary-tools').insertAdjacentHTML('beforeend',`<button id="year">${L.year}</button><button id="pdf">${L.pdf}</button>`)
+  $('#year').onclick=()=>yearly()
+  $('#pdf').onclick=printDiary
   $('#writeDay').onclick=()=>{period=0;render()}
   $('#summary').onclick=()=>{period=7;render()}
   $('#lock').onclick=()=>{
@@ -218,12 +241,12 @@ function renderDiary(date){
       }).join('')
     document.querySelectorAll('.calendar button').forEach((b,i)=>b.onclick=()=>selectDay(plusDays(first,i)))
   }
-  let limit=30,refresh
+  let limit=30,refresh,ordered
   const results=()=>{
     clearTimeout(refresh)
     const query=$('#findEntry').value.trim().toLowerCase()
-    const matches=[...diary.values()].filter(e=>!query||
-      [e.note,e.thanks,...e.causes.map(reasonName),...e.emotions.map(i=>feelings[i][1])].join(' ').toLowerCase().includes(query)).sort((a,b)=>b.date-a.date)
+    ordered??=[...diary.values()].sort((a,b)=>b.date-a.date)
+    const matches=query?ordered.filter(e=>entryText(e).toLowerCase().includes(query)):ordered
     const scroll=$('#results').scrollTop
     const stamp=d=>d.getFullYear()===today.getFullYear()?shortDate(d):label(d,{day:'numeric',month:'long',year:'numeric'})
     $('#results').innerHTML=matches.slice(0,limit).map(e=>`<button><span>${feelings[e.emotions[0]]?.[0]??icon('smile')}</span><div><b>${stamp(e.date)}</b><small>${escapeText(e.note.trim()||e.thanks?.trim()||e.causes.map(reasonName).join(', ')||e.emotions.map(i=>feelings[i][1]).join(', ')||L.feelings94)}</small></div></button>`).join('')||`<p class="hint">${L.feelings95}</p>`
@@ -241,6 +264,7 @@ function renderDiary(date){
     const existed=diary.has(id)
     if(entry.note.trim()||entry.thanks?.trim()||entry.causes.length||entry.emotions.length||entry.energy||entry.quality||entry.hours!=null) diary.set(id,entry)
     else diary.delete(id)
+    if(existed!==diary.has(id))ordered=null
     saveDiary(id)
     if(typing && existed===diary.has(id)){
       clearTimeout(refresh)
@@ -318,7 +342,12 @@ function renderDiary(date){
   $('#erase').onclick=()=>{
     modal(L.feelings122,`<div class="stack"><p>${L.feelingsDelete.replace('{date}',shortDate(date))}</p><div class="actions"><button id="cancel">${L.feelings125}</button><button id="deleteEntry" class="primary">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick=()=>dialog.close()
-    $('#deleteEntry').onclick=()=>{diary.delete(id);saveDiary(id);dialog.close();render()}
+    $('#deleteEntry').onclick=()=>{
+      const old=diary.get(id)
+      diary.delete(id)
+      offerUndo(()=>{if(!diary.has(id)){diary.set(id,old);saveDiary(id)}})
+      saveDiary(id);dialog.close();render()
+    }
   }
   support()
   scores()

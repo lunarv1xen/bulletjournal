@@ -11,6 +11,7 @@
 <script defer src="preview/feelings.js"></script>
 <script defer src="preview/shop.js"></script>
 <script defer src="preview/rules.js"></script>
+<script defer src="preview/plans.js"></script>
 <script defer src="preview/journal.js"></script>
 <script defer src="preview/pomodoro.js"></script>
 <script defer src="preview/timer.js"></script>
@@ -102,6 +103,7 @@
       </div>
     </div>
     <div class="tools">
+      <button id="search-all" aria-label="{{searchAll}}" title="{{searchAll}}"><svg><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
       <button id="wallet" title="{{nav13}}"><svg><use href="#coin"/></svg><b></b><svg><use href="#down"/></svg></button>
       <button id="theme" aria-label="{{nav14}}" title="{{nav14}}"><svg><use href="#palette"/></svg></button>
     </div>
@@ -124,6 +126,9 @@
   <div role="alert" id="error"></div>
 </dialog>
 <div role="status" id="toast"></div>
+<button id="undo" hidden>{{undo}}</button>
+<div id="snooze" hidden></div>
+<section id="printout" hidden></section>
 <div role="status" id="update-notice" hidden><button></button><button aria-label="{{nav19}}">×</button></div>
 </body>
 </html>

@@ -1,4 +1,5 @@
-function due(item,now,last){
+function due(item,now,last,later){
+  if(later?.time===item.time && now-later.at<=1800000)return item.enabled && now>=later.at
   const [hours,minutes]=item.time.split(':').map(Number)
   const late=(now.getHours()-hours)*60+now.getMinutes()-minutes
   const date=now.toDateString()
@@ -35,6 +36,7 @@ else {
   const weekdays=Array.from({length:7},(_,i)=>upper(label(new Date(2024,0,i+1),{weekday:'short'})))
   let schedule=JSON.parse(localStorage.getItem('reminders')||'{}')
   const sent=JSON.parse(localStorage.getItem('remindersSent')||'{}')
+  const delayed=JSON.parse(localStorage.getItem('delayed')||'{}')
   const activeSchedule=()=>rules.some(([,,id])=>schedule[id]?.enabled)
   const option=(value,name,selected)=>`<option value="${value}" ${selected===value?'selected':''}>${name}</option>`
   function extraFields(id,item){
@@ -104,6 +106,8 @@ else {
         localStorage.setItem('reminders',JSON.stringify(next))
       }catch{ $('.reminder-save span').textContent=L.invalid;return }
       schedule=next
+      for(const id of Object.keys(delayed))if(!next[id]?.enabled||next[id].time!==delayed[id].time)delete delayed[id]
+      localStorage.setItem('delayed',JSON.stringify(delayed))
       dialog.close()
       if(desktop)send('background',{enabled:activeSchedule(),changed:true,mood:next.mood.enabled})
       checkReminders()
@@ -118,7 +122,25 @@ else {
     if(!mood)delete stamps.mood
     Object.assign(sent,stamps)
     if(messages.length)notify(messages.join(' · '))
-    try{localStorage.setItem('remindersSent',JSON.stringify(sent))}
+    for(const key of Object.keys(stamps))delete delayed[key]
+    if(typeof document!=='undefined'&&Object.keys(stamps).length){
+      const box=$('#snooze')
+      box.hidden=false
+      box.textContent=Object.keys(stamps).map(key=>L[key]).join(' · ')+' — '+L.snooze+' '
+      for(const n of [5,10,30,0]){
+        const button=document.createElement('button')
+        button.textContent=n?`${n} ${L.minutesShort}`:'×'
+        if(!n)button.setAttribute('aria-label',L.nav19)
+        button.onclick=()=>{
+          box.hidden=true
+          if(!n)return
+          for(const [key,stamp] of Object.entries(stamps))delayed[key]={time:stamp.slice(-5),at:Date.now()+60000*n}
+          try{localStorage.setItem('delayed',JSON.stringify(delayed))}catch{notify(L.changes)}
+        }
+        box.append(button)
+      }
+    }
+    try{localStorage.setItem('remindersSent',JSON.stringify(sent));localStorage.setItem('delayed',JSON.stringify(delayed))}
     catch{notify(L.changes)}
   }
   function checkReminders(){
@@ -126,7 +148,7 @@ else {
     const now=new Date(),date=key('day',now),messages=[],stamps={}
     let locked_date=null
     for(const [section,action,id] of rules){
-      if(!schedule[id] || !due(schedule[id],now,sent[id]))continue
+      if(!schedule[id] || !due(schedule[id],now,sent[id],delayed[id]))continue
       const result=needed(action,{
         tasks:list(section,now),next:list('week',plusDays(now,7)),
         rated:weeklyRatings.has(key('week',now)),
@@ -145,7 +167,8 @@ else {
     else window.reminderResult(batch,true)
   }
   window.checkReminders=checkReminders
-  if(desktop)send('background',{enabled:activeSchedule(),changed:false,mood:!!schedule.mood?.enabled})
+  window.resumeReminders=()=>send('background',{enabled:activeSchedule(),changed:false,mood:!!schedule.mood?.enabled})
+  if(desktop){if(!desktop.recovering)window.resumeReminders()}
   else setInterval(checkReminders,15000)
-  checkReminders()
+  if(!desktop?.recovering)checkReminders()
 }

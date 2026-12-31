@@ -46,6 +46,11 @@ if(desktop){
 }else seedDiary()
 const list = (period,date) => tasks.filter(t => t.period===period && t.date===key(period,date))
 const dialog = $('dialog')
+$('#search-all').onclick=searchAll
+window.onafterprint=()=>$('#printout').replaceChildren()
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();searchAll()}
+})
 let stats
 function send(cmd, fields={}){
   window.ipc.postMessage(JSON.stringify({cmd,...fields}))
@@ -101,7 +106,7 @@ function onSave(save){
 }
 $('#close-modal').onclick = () => dialog.close()
 dialog.onclick = e => {
-  if(e.target === dialog && !dialog.matches(':hover')) dialog.close()
+  if(!desktop?.recovering && e.target === dialog && !dialog.matches(':hover')) dialog.close()
 }
 let toastId
 function notify(text) {
@@ -154,6 +159,7 @@ function renderList(items) {
       <button class="more" aria-label="${L.journal30} ${escapeText(t.name)}">${icon('more')}</button>
     </div>`).join('') || `<p class="empty">${L.journal31}</p>`}`
   if(page==='week') renderWeeklyRating()
+  reorder(document.querySelectorAll('.task'),items)
   $('#add').onclick = () => taskForm()
   document.querySelectorAll('.task').forEach((row,i)=>{
     const task = items[i]
@@ -177,11 +183,24 @@ function taskForm(task) {
       <label><input type="radio" name="priority" value="${p}" ${task?.priority===p?'checked':''} required>${priorityTag(p)}</label>`).join('')}</div>
     </fieldset>
     <div class="note" id="worth"></div>
+    ${!task&&page==='day'?`<label>${L.repeatTask}<select id="repeat">
+      <option value="0">${L.once}</option><option value="1">${L.eachDay}</option><option value="7">${L.eachWeek}</option><option value="30">${L.eachMonth}</option></select></label>
+      <label id="copies-label" hidden>${L.repeatCount}<input type="number" min="1" max="365" value="4" required><small>${L.repeatHint}</small></label>`:''}
+    ${task&&!task.done&&page==='day'?`<button type="button" class="option" id="tomorrow">${L.tomorrow}</button>`:''}
     <div class="actions">${task?`<button type="button" class="danger">${L.feelings126}</button>`:''}<button class="primary">${task?L.journal35:L.journal28}</button></div>
   </form>`)
   const form = $('form')
   form.elements.title.focus()
+  if($('#tomorrow'))$('#tomorrow').onclick=()=>{
+    const next=plusDays(dates.day,1)
+    task.date=key('day',next)
+    dates.day=next
+    save()
+    dialog.close()
+    render()
+  }
   form.onchange = () => {
+    if($('#repeat'))$('#copies-label input').disabled=$('#copies-label').hidden=$('#repeat').value==='0'
     const p = form.elements.priority.value
     $('#worth').innerHTML = p ? `${L.journal36} ${amount(rewards[page][p])}` : L.journal37
   }
@@ -190,7 +209,12 @@ function taskForm(task) {
     const name = form.elements.title.value.trim()
     const priority = Number(form.elements.priority.value)
     if(task) Object.assign(task,{name,priority})
-    else tasks.unshift({name,priority,period:page,date:key(page,dates[page]),done:false})
+    else {
+      const step=Number($('#repeat')?.value)
+      const days=[dates[page]]
+      if(step)days.push(...repeatDates(dates.day,step,$('#copies-label input').valueAsNumber))
+      tasks.unshift(...days.map(d=>({name,priority,period:page,date:key(page,d),done:false})))
+    }
     save()
     dialog.close()
     render()
@@ -199,7 +223,7 @@ function taskForm(task) {
     modal(L.journal38,`<div class="stack"><p>${escapeText(task.name)}${task.done?`<br>${L.journal39} ${reward(task)} ${L.journal40}`:''}</p><div class="actions"><button id="cancel">${L.feelings125}</button><button class="primary" id="remove">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick = () => dialog.close()
     $('#remove').onclick = () => {
-      tasks.splice(tasks.indexOf(task),1)
+      removeItem(tasks,task)
       save()
       dialog.close()
       render()
@@ -301,7 +325,7 @@ function habitForm(habit){
       <div class="actions"><button id="cancel">${L.feelings125}</button><button class="primary" id="remove">${L.feelings126}</button></div></div>`)
     $('#cancel').onclick=()=>dialog.close()
     $('#remove').onclick=()=>{
-      habits.splice(habits.indexOf(habit),1)
+      removeItem(habits,habit)
       save()
       dialog.close()
       render()
@@ -323,7 +347,7 @@ function renderHabits(start){
       <article class="habit-card art${h.picture}" aria-labelledby="name-${row}">
         <div class="illustration"><span class="habit-art"></span></div>
         <div class="row"><h2 id="name-${row}"><button class="edit-habit" title="${L.journal65}">${escapeText(h.name)}</button></h2><span class="count" aria-live="polite"></span></div>
-        <div class="days">${week.map((d,i)=>`
+        <small class="streak"></small><div class="days">${week.map((d,i)=>`
           <button data-day="${i}" ${dates[i]===todayKey?'aria-current="date"':''}
             aria-label="${escapeText(h.name)}, ${shortDate(d)}" title="${shortDate(d)}">
             ${upper(label(d,{weekday:'short'}))}<span>${icon('check')}<b>${d.getDate()}</b></span>
@@ -336,6 +360,7 @@ function renderHabits(start){
     const marked = habits[row].days
     const buttons = card.querySelectorAll('[data-day]')
     function update(){
+      card.querySelector('.streak').textContent=`${L.streak}: ${streak(marked,today)}`
       buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(marked.has(dates[i]))))
       card.querySelector('.count').textContent = `${dates.filter(d=>marked.has(d)).length} / 7`
     }

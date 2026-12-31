@@ -22,8 +22,10 @@ jobs:
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
           count=$(gh api --paginate "$api/releases?per_page=100" |
-            jq -se '[.[][] | select(.draft == false) | .assets[] |
-              select(.name | ascii_downcase | endswith(".zip")) | .download_count] | add // 0')
+            jq -se '{"v1.4.2":3,"v1.4.3":2,"v1.5.0":2} as $tests |
+              [.[][] | select(.draft == false) | .tag_name as $tag | .assets[] |
+              select(.name | ascii_downcase | endswith(".zip")) |
+              [0, .download_count - ($tests[$tag] // 0)] | max] | add // 0')
           badge=$(jq -cn --arg n "$count" '{schemaVersion:1,label:"Скачиваний ZIP",message:$n,color:"8054c4"}')
           file="$api/contents/downloads.json"
           old=$(gh api "$file?ref=stats")

@@ -32,6 +32,13 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 #[serde(tag = "cmd", rename_all = "camelCase")]
 enum Command {
     Ready,
+    FullBackup,
+    Print,
+    AutoLock,
+    ChangePin {
+        old: String,
+        new: String,
+    },
     Backups,
     Restore {
         name: String,
@@ -109,19 +116,40 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err(text("running").into());
     }
     let path = dir.join("journal.json");
-    let mut journal = Journal::load(&path).map_err(|e| {
-        format!(
-            "{}\n{e}",
-            text("read").replace("{path}", &path.display().to_string())
-        )
-    })?;
+    journal::recover_pin(&path)?;
+    let mut entries = None;
+    let loaded_journal = Journal::load(&path).and_then(|j| {
+        if !j.diary.locked {
+            entries = Some(
+                j.diary
+                    .open("")
+                    .map_err(|_| std::io::Error::other(text("decrypt")))?,
+            );
+        }
+        Ok(j)
+    });
+    let mut recovering =
+        loaded_journal.is_err() && journal::backups(&path).is_ok_and(|v| !v.is_empty());
+    let mut journal = if recovering {
+        entries = Some(diary::Entries::default());
+        Journal::default()
+    } else {
+        loaded_journal.map_err(|e| {
+            format!(
+                "{}\n{e}",
+                text("read").replace("{path}", &path.display().to_string())
+            )
+        })?
+    };
     let events = EventLoopBuilder::<Command>::with_user_event().build();
-    journal::backup(&path);
+    if !recovering {
+        journal::backup(&path);
+    }
     let proxy = events.create_proxy();
     let update_proxy = proxy.clone();
     let icon = Icon::from_resource(1, None).ok();
     let mut builder = WindowBuilder::new()
-        .with_visible(!background)
+        .with_visible(!background || recovering)
         .with_title("Bullet Journal")
         .with_window_icon(icon.clone())
         .with_taskbar_icon(icon)
@@ -146,12 +174,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut mood_reminder = false;
     let mut context = WebContext::new(Some(dir.join("WebView")));
     let mut pin = (!journal.diary.locked).then(String::new);
-    let mut entries = pin
-        .as_deref()
-        .map(|p| journal.diary.open(p))
-        .transpose()
-        .map_err(|_| text("decrypt"))?;
     let init = json!({
+        "recovering":recovering,
         "version":env!("CARGO_PKG_VERSION"),
         "entries":entries,
         "data":journal.data,
@@ -206,6 +230,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut save = false;
         let mut timer_changed = false;
         let mut date = None;
+        if recovering {
+            match event {
+                Event::WindowEvent {
+                    event: WindowEvent::CloseRequested,
+                    ..
+                } => {
+                    *flow = ControlFlow::Exit;
+                    return;
+                }
+                Event::UserEvent(
+                    Command::Backups | Command::Restore { .. } | Command::Ready | Command::Show,
+                ) => {}
+                Event::UserEvent(_) => return,
+                _ => {
+                    *flow = ControlFlow::Wait;
+                    return;
+                }
+            }
+        }
         let flush = matches!(
             event,
             Event::WindowEvent {
@@ -213,6 +256,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } | Event::UserEvent(
                 Command::Quit
+                    | Command::FullBackup
+                    | Command::ChangePin { .. }
+                    | Command::AutoLock
                     | Command::InstallUpdate
                     | Command::Lock { .. }
                     | Command::Restore { .. }
@@ -247,6 +293,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         match event {
+            Event::UserEvent(Command::Print) if pin.is_some() => {
+                let _ = web.print();
+            }
+            Event::UserEvent(Command::AutoLock) if journal.diary.locked && pin.is_some() => {
+                pin = None;
+                entries = None;
+                let _ = web.evaluate_script("receiveDiary(null)");
+            }
+            Event::UserEvent(Command::ChangePin { old, new }) => {
+                if pin.as_ref() == Some(&old)
+                    && journal.change_pin(&path, &old, &new, mood_reminder).is_ok()
+                {
+                    pin = None;
+                    entries = None;
+                    let _ = web.evaluate_script("receiveDiary(null);notify(L.pinChanged)");
+                } else {
+                    let _ = web.evaluate_script("diaryError(L.pinFailed)");
+                }
+            }
             Event::UserEvent(Command::Ready) => update::ready(),
             Event::UserEvent(Command::Backups) => {
                 let copies = json!(journal::backups(&path).ok());
@@ -271,12 +336,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = web.evaluate_script("restoreFailed()");
                     return;
                 }
-                match journal.restore(&path, &name, code, mood_reminder) {
+                match journal.restore(&path, &name, code, mood_reminder, recovering) {
                     Ok((next, opened)) => {
                         if next.diary.locked && current.is_empty() {
                             protect_copies(code);
                         }
                         journal = next;
+                        recovering = false;
                         entries = opened;
                         pin = entries.as_ref().map(|_| String::new());
                         let state =
@@ -387,7 +453,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 event: WindowEvent::CloseRequested,
                 ..
             }
-            | Event::UserEvent(Command::Quit | Command::InstallUpdate) => {
+            | Event::UserEvent(Command::Quit | Command::InstallUpdate | Command::FullBackup) => {
                 if journal.timer.running() {
                     journal.timer.toggle(time);
                     let state = json!({"timer":journal.timer,"running":false});
@@ -396,6 +462,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Err(e) = journal.save(&path) {
                     ui::alert(&format!("{}\n{e}", text("save")));
                     *flow = ControlFlow::Wait;
+                    return;
+                }
+                if matches!(event, Event::UserEvent(Command::FullBackup))
+                    && update::full_backup(&dir).is_err()
+                {
+                    ui::alert(text("fullFailed"));
                     return;
                 }
                 if matches!(event, Event::UserEvent(Command::InstallUpdate))

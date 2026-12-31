@@ -3,6 +3,13 @@ const assert=require('node:assert/strict')
 const {due,needed}=require('./reminders')
 const tue=new Date(2026,11,29,18,30)
 const item={enabled:true,time:'18:30',days:[2,5]}
+test('snooze overrides the sent stamp only for the chosen time and grace period',()=>{
+  const sent=tue.toDateString()+' 18:30'
+  const later={time:item.time,at:+tue+300000}
+  assert.ok(!due(item,tue,sent,later))
+  assert.ok(due(item,new Date(later.at),sent,later))
+  assert.ok(!due(item,new Date(later.at+31*60000),sent,later))
+})
 test('only Windows acceptance commits a pending batch, failures retry without duplicates',()=>{
   const queue=[],storage={reminders:JSON.stringify({dayPlan:item,dayFinish:item})}
   const context={

@@ -3,10 +3,10 @@ global.L = require('../lang/ru-ru.json')
 const { pets, gifts, give, coinsLeft, friendship, pointsFor, stories, petData, restorePets } = require('./shop')
 
 assert.equal(pets.length,3)
-assert.equal(new Set(gifts.flatMap(g=>g.lines)).size,18)
+assert.equal(new Set(gifts.flatMap(g=>g.lines)).size,24)
 const [moti,fini,ponchik]=pets
-const lamp=gifts.at(-1)
-assert.deepEqual(gifts.map(g=>g.points),[3,5,7,9,12,15])
+const lamp=gifts[5]
+assert.deepEqual(gifts.map(g=>g.points),[3,5,7,9,12,15,8,11])
 const [yarn]=gifts
 assert.equal(give(fini,yarn,10),false)
 assert.equal(fini.owned.size,0)

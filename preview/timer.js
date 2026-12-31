@@ -181,6 +181,7 @@ $('#settings').onclick = ()=>{
   modal(L.nav9,`<div class="stack"><button id="colors" class="option">${L.nav14} ${icon('palette')}</button>
     <button id="open-reminders" class="option">${L.reminders} ${icon('right')}</button>
     ${desktop?`<button id="backups" class="option">${L.backups} ${icon('right')}</button>`:''}
+    ${desktop&&pinEnabled?`<button id="change-pin" class="option" ${locked?'disabled':''}>${L.changePin} ${icon('right')}</button><p>${locked?L.unlockRestore:L.autoLock}</p>`:''}
     ${desktop?`<button id="updates" class="option">${L.updates} <small>v${desktop.version}</small></button>`:''}
     <form>
       <fieldset><legend><strong>${L.timer21}</strong></legend>
@@ -209,6 +210,7 @@ $('#settings').onclick = ()=>{
   $('#open-reminders').onclick = open(window.reminderSettings)
   if(desktop){
     $('#backups').onclick=open(showBackups)
+    if($('#change-pin'))$('#change-pin').onclick=open(changePin)
     $('#updates').onclick=open(showUpdates)
   }
   onSave(()=>{

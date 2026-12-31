@@ -70,6 +70,25 @@ pub fn install(dir: &Path, version: &str) -> io::Result<()> {
     Ok(())
 }
 
+pub fn full_backup(dir: &Path) -> io::Result<()> {
+    let shell = helper(dir, "backup")?;
+    process::Command::new(shell.get_program())
+        .creation_flags(0x08000000)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("backup.ps1"),
+        ])
+        .env("BJ_HOME", dir)
+        .env("BJ_EXE", env::current_exe()?)
+        .env("BJ_PARENT", process::id().to_string())
+        .env("BJ_OK", text("fullDone"))
+        .env("BJ_ERROR", text("fullFailed"))
+        .spawn()?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

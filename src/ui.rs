@@ -21,6 +21,7 @@ pub fn serve(path: &str) -> Response<Cow<'static, [u8]>> {
         "/" => ("text/html; charset=utf-8", include_bytes!("../Превью.html")),
         "/preview/lang.js" => ("text/javascript", include_bytes!("../preview/lang.js")),
         "/preview/rules.js" => ("text/javascript", include_bytes!("../preview/rules.js")),
+        "/preview/plans.js" => ("text/javascript", include_bytes!("../preview/plans.js")),
         "/preview/journal.js" => ("text/javascript", include_bytes!("../preview/journal.js")),
         "/preview/timer.js" => ("text/javascript", include_bytes!("../preview/timer.js")),
         "/preview/updates.js" => ("text/javascript", include_bytes!("../preview/updates.js")),

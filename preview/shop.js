@@ -52,7 +52,9 @@ const gifts = [
   [L.shop57,35,L.shop58,L.shop59,L.shop60],
   [L.shop61,45,L.shop62,L.shop63,L.shop64],
   [L.shop65,60,L.shop66,L.shop67,L.shop68],
-  [L.shop69,75,L.shop70,L.shop71,L.shop72]
+  [L.shop69,75,L.shop70,L.shop71,L.shop72],
+  [L.plant,40,L.plant1,L.plant2,L.plant3],
+  [L.clockGift,55,L.clock1,L.clock2,L.clock3]
 ].map(([name,cost,...lines],id)=>{
   const price=globalThis.journalApp?.prices[id] ?? cost
   return {name,price,points:price/5,lines,id}
@@ -137,6 +139,10 @@ function album(index){
     $('#album').focus({preventScroll:true})
   }
 }
+function giftImage(g,cls=''){
+  if(g.id<6)return `<img class="${cls}" src="art/gifts-${g.id}.png" alt="${g.name}">`
+  return `<span class="decor ${cls}" role="img" aria-label="${g.name}">${g.id===6?'🪴':'🕰️'}</span>`
+}
 function renderShop(state,status,daily){
   const shown=active.shown
   const {level,value,max}=friendship(active)
@@ -155,12 +161,13 @@ function renderShop(state,status,daily){
     L.shop95,
     L.shop96,
     L.shop97,
-    L.shop98
+    L.shop98,L.plantAgain,L.clockAgain
   ]
   const line=shown ? (active.owned.get(shown)%2 ? shown.lines[pets.indexOf(active)] : repeat[shown.id]) : greeting
   $('#content').innerHTML=`
     <div class="room" ${secret?`style="background-image:url(art/worlds-${pets.indexOf(active)}-0.png)"`:''}>
-      <button class="friend" aria-label="${L.shop99} ${active.name}">${portrait(active,state)}${shown?`<img class="toy" src="art/gifts-${shown.id}.png" alt="${shown.name}">`:''}</button>
+      <span class="season" title="${L.season}">${['❄️','🌸','🌻','🍂'][Math.floor(((today.getMonth()+1)%12)/3)]}</span>
+      <button class="friend" aria-label="${L.shop99} ${active.name}">${portrait(active,state)}${shown?giftImage(shown,'toy'):''}</button>
       <div class="speech"><b>${active.name} ${icon('heart')}</b><span role="status">${line}</span></div>
       <button id="pat">${icon('heart')} ${L.shop100}</button>
       <button id="today" title="${L.shop101}">${active.name} ${status} ${L.shop102} ${completed(daily)} ${L.shop103} ${daily.length} ${icon('right')}</button>
@@ -178,7 +185,7 @@ function renderShop(state,status,daily){
     <div class="shelf">${gifts.map(g=>{
       const short=stats.balance<g.price
       const favorite=story.favorite===g.id
-      return `<article class="${favorite?'favorite':''}"><img src="art/gifts-${g.id}.png" alt=""><div><h3>${g.name}</h3>
+      return `<article class="${favorite?'favorite':''}">${giftImage(g)}<div><h3>${g.name}</h3>
         <span class="points">${icon('heart')} ${full?L.shop113:`+${pointsFor(active,g)} ${L.shop114}`}</span>
         ${favorite?`<span class="bonus" title="${L.shop115}">${L.shop116}</span>`:''}
         <button id="gift${g.id}" aria-label="${g.name}${L.shop117} ${g.price} ${L.shop118}" ${short?'disabled':''}>
@@ -209,7 +216,7 @@ function renderShop(state,status,daily){
     <p>${L.shop126}</p></div>`)
   $('#collection').onclick=()=>{
     modal(L.shop127,`<div class="stack"><p>${active.owned.size?L.shop128:L.shop129}</p>
-      ${[...active.owned].map(([gift,count])=>`<button class="option" id="show${gift.id}"><img width="42" src="art/gifts-${gift.id}.png" alt="">${gift.name} × ${count}<small>${gift===shown?L.shop130:L.shop131}</small></button>`).join('')}</div>`)
+      ${[...active.owned].map(([gift,count])=>`<button class="option" id="show${gift.id}">${giftImage(gift,'mini')}${gift.name} × ${count}<small>${gift===shown?L.shop130:L.shop131}</small></button>`).join('')}</div>`)
     for(const gift of active.owned.keys()) $('#show'+gift.id).onclick=()=>{
       active.shown=gift===shown?null:gift
       save()

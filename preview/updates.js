@@ -22,6 +22,6 @@ function updateStatus(state){
   }
 }
 if(desktop){
-  if($('#content').childElementCount && typeof checkReminders==='function' && typeof updateTimer==='function')send('ready')
+  if($('#content').childElementCount && typeof checkReminders==='function' && typeof updateTimer==='function' && (!desktop.recovering||$('#copies')))send('ready')
   send('checkUpdate')
 }
